@@ -111,6 +111,8 @@ function toast(msg) {
   clearTimeout(toast.tm); toast.tm = setTimeout(() => { t.hidden = true; }, 7000);
 }
 const chartOpts = {
+  handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+  handleScale: { mouseWheel: false, pinch: true, axisPressedMouseMove: true },
   layout: { background: { color: 'transparent' }, textColor: '#9DB8AF', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif', attributionLogo: false },
   grid: { vertLines: { color: '#123a30' }, horzLines: { color: '#123a30' } },
   rightPriceScale: { borderColor: '#1b4236' }, timeScale: { borderColor: '#1b4236' }, autoSize: true, localization: { locale: 'id-ID' },

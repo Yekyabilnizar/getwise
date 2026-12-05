@@ -81,11 +81,42 @@ const base = {
   crosshair: { mode: 0, vertLine: { color: 'rgba(232,169,12,.5)', labelBackgroundColor: '#14503f' }, horzLine: { color: 'rgba(232,169,12,.5)', labelBackgroundColor: '#14503f' } },
   autoSize: true,
   localization: { locale: 'id-ID' },
+  // Roda mouse dipakai untuk scroll halaman; zoom pakai roda hanya saat grafik diperbesar (maximize).
+  // Geser (drag), cubit (pinch) di HP, dan tarik sumbu harga/waktu tetap bisa dipakai.
+  handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+  handleScale: { mouseWheel: false, pinch: true, axisPressedMouseMove: true, axisDoubleClickReset: true },
 };
 const cMain = LW.createChart($('cMain'), base);
 const sub = { ...base, layout: { ...base.layout, attributionLogo: false } };
 const cRsi = LW.createChart($('cRsi'), { ...sub, timeScale: { ...base.timeScale, visible: false } });
 const cMacd = LW.createChart($('cMacd'), sub);
+
+/* ---------- perbesar / perkecil grafik ---------- */
+const chartsBox = document.querySelector('#v-saham .charts');
+let maxed = false;
+function setMax(on) {
+  maxed = on;
+  chartsBox.classList.toggle('max', on);
+  document.body.classList.toggle('chart-max', on);
+  const b = $('maxBtn');
+  b.setAttribute('aria-pressed', on); b.title = on ? 'Perkecil grafik (Esc)' : 'Perbesar grafik: zoom dengan scroll mouse aktif';
+  b.setAttribute('aria-label', b.title);
+  b.innerHTML = on
+    ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg><span>Perkecil</span>'
+    : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Perbesar</span>';
+  [cMain, cRsi, cMacd].forEach(ch => ch.applyOptions({ handleScroll: { mouseWheel: on }, handleScale: { mouseWheel: on } }));
+  $('wheelHint').hidden = true;
+}
+$('maxBtn').addEventListener('click', () => setMax(!maxed));
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && maxed && !/input|textarea/i.test(document.activeElement?.tagName || '')) setMax(false); });
+// beri tahu sekali-sekali cara zoom kalau pengguna scroll di atas grafik dalam tampilan biasa
+let hintT = 0, hintShown = 0;
+chartsBox.addEventListener('wheel', e => {
+  if (maxed || e.ctrlKey || hintShown > 2 || !e.target.closest('.pane')) return;
+  const h = $('wheelHint'); h.hidden = false; clearTimeout(hintT);
+  hintT = setTimeout(() => { h.hidden = true; hintShown++; }, 1800);
+}, { passive: true });
+setMax(false);
 
 const candle = cMain.addCandlestickSeries({ upColor: '#22c55e', downColor: '#ef4444', borderVisible: false, wickUpColor: '#22c55e', wickDownColor: '#ef4444' });
 const vol = cMain.addHistogramSeries({ priceFormat: { type: 'volume' }, priceScaleId: 'vol', lastValueVisible: false, priceLineVisible: false });
@@ -469,7 +500,7 @@ function setLive(on) {
 $('liveBtn').addEventListener('click', () => setLive(!state.live));
 document.addEventListener('visibilitychange', () => { if (!document.hidden && state.live) tick(); });
 
-window.GS = Object.assign(window.GS || {}, { state, api, open, setMarket, symMarket, chart: cMain, candle, reload: () => load(false), quotesFor, fmtNum, fmtVol, fmtPct, cls, esc, clock, store, ROUTES, hashSym,
+window.GS = Object.assign(window.GS || {}, { setMax, state, api, open, setMarket, symMarket, chart: cMain, candle, reload: () => load(false), quotesFor, fmtNum, fmtVol, fmtPct, cls, esc, clock, store, ROUTES, hashSym,
   addWatch(s) { if (!state.watch.includes(s)) { state.watch.push(s); store.set('watch_' + state.market, state.watch); loadQuotes(); } } });
 document.documentElement.dataset.market = state.market;
 document.querySelectorAll('#mkt button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === state.market));
