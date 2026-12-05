@@ -46,8 +46,13 @@
   <aside class="side">
     <div class="side-head">
       <h2>Watchlist</h2>
-      <button id="addBtn" class="ghost" type="button" title="Tambah saham yang sedang dibuka">+ Tambah</button>
+      <button id="addBtn" class="ghost" type="button" aria-expanded="false" aria-controls="addForm" title="Tambah saham ke watchlist">+ Tambah</button>
     </div>
+    <form id="addForm" class="add-form" hidden>
+      <input id="addIn" list="uniList" placeholder="Kode saham, mis. BBRI" aria-label="Kode saham yang mau ditambahkan" autocomplete="off" spellcheck="false">
+      <button class="btn-s" type="submit">Tambah</button>
+      <button id="addCur" class="add-cur" type="button" hidden></button>
+    </form>
     <ul id="watch" class="watch"></ul>
     <p class="note"><a href="/">← Kembali ke GetWise</a><br>Data dari Yahoo Finance. Harga IDX biasanya tertunda sekitar 10 menit, saham AS sekitar real-time (harga NASDAQ/BATS).</p>
   </aside>

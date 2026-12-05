@@ -436,13 +436,35 @@ async function loadQuotes() {
 }
 $('watch').addEventListener('click', e => {
   const rm = e.target.closest('[data-rm]');
-  if (rm) { state.watch = state.watch.filter(s => s !== rm.dataset.rm); store.set('watch_' + state.market, state.watch); renderWatch(); return; }
+  if (rm) { state.watch = state.watch.filter(s => s !== rm.dataset.rm); store.set('watch_' + state.market, state.watch); renderWatch(); if (!$('addForm').hidden) addCurBtn(); wlToast(rm.dataset.rm.replace(/\.JK$/, '') + ' dihapus dari watchlist.'); return; }
   const li = e.target.closest('li'); if (li) open(li.dataset.s);
 });
 $('watch').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.s) open(e.target.dataset.s); });
-$('addBtn').addEventListener('click', () => {
-  GS.addWatch(state.symbol);
-});
+/* tambah saham ke watchlist: buka formulir kecil, ketik kode (ada saran), Enter */
+function wlToast(m) { const t = $('toast'); if (!t) return; t.textContent = m; t.hidden = false; clearTimeout(wlToast.t); wlToast.t = setTimeout(() => { t.hidden = true; }, 3000); }
+function wlAdd(raw) {
+  let s = String(raw || '').trim().toUpperCase(); if (!s) return false;
+  if (GS.normSym) s = GS.normSym(s);
+  if (state.market === 'id' && /^[A-Z]{4}$/.test(s)) s += '.JK';
+  const code = s.replace(/\.JK$/, '');
+  if (state.watch.includes(s)) { wlToast(code + ' sudah ada di watchlist.'); return false; }
+  GS.addWatch(s); renderWatch(); wlToast(code + ' ditambahkan ke watchlist.');
+  const li = [...document.querySelectorAll('#watch li')].find(x => x.dataset.s === s); if (li) li.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  return true;
+}
+function addCurBtn() {
+  const b = $('addCur'), has = state.watch.includes(state.symbol);
+  b.hidden = has || !state.symbol; b.textContent = '+ ' + String(state.symbol || '').replace(/\.JK$/, '') + ' (yang sedang dibuka)';
+}
+function toggleAdd(show) {
+  const f = $('addForm'); show = show ?? f.hidden;
+  f.hidden = !show; $('addBtn').setAttribute('aria-expanded', show); $('addBtn').textContent = show ? 'Tutup' : '+ Tambah';
+  if (show) { addCurBtn(); $('addIn').value = ''; $('addIn').focus(); }
+}
+$('addBtn').addEventListener('click', () => toggleAdd());
+$('addForm').addEventListener('submit', e => { e.preventDefault(); if (wlAdd($('addIn').value)) { $('addIn').value = ''; addCurBtn(); } });
+$('addIn').addEventListener('keydown', e => { if (e.key === 'Escape') toggleAdd(false); });
+$('addCur').addEventListener('click', () => { wlAdd(state.symbol); addCurBtn(); });
 
 /* ---------- toolbar ---------- */
 function renderToolbar() {

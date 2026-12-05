@@ -451,3 +451,12 @@ html[data-theme=light] .dedit,html[data-theme=light] .wheel-hint{box-shadow:0 8p
   #v-multi .mlayout{align-self:flex-start;flex-direction:row}
   .mp-h{flex-wrap:wrap}.mp-q{order:5;margin-left:32px;flex-basis:100%}.mp-name{padding-left:12px}
 }
+
+/* tambah ke watchlist */
+.add-form{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}
+.add-form input{flex:1 1 120px;min-width:0;height:36px;border-radius:9px;border:1px solid var(--line2);background:rgba(var(--wellR),.6);color:var(--ink);font:inherit;font-size:14px;font-weight:600;padding:0 10px;text-transform:uppercase}
+.add-form input::placeholder{text-transform:none;font-weight:400}
+.add-form input:focus{outline:2px solid var(--acc);outline-offset:-1px}
+.add-cur{flex-basis:100%;text-align:left;border:1px dashed var(--line2);background:transparent;color:var(--acc);border-radius:9px;padding:7px 10px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.add-cur:hover{background:var(--accS)}
+@media (hover:none){.watch li{padding-right:34px}.watch .x{opacity:.75;top:50%;right:4px;transform:translateY(-50%);width:28px;height:28px;font-size:16px}}
