@@ -315,6 +315,7 @@ ed.addEventListener('click', e => {
   else if (b.hasAttribute('data-del')) { removeSel(); return; }
   save(); renderEditor();
 });
+function hintOnce() { if (!store.get('dhint', false)) { store.set('dhint', true); toast('Tips: tarik titik bulat untuk mengubah garis, tarik badan garis untuk memindahkan. Klik garis kapan saja untuk mengedit.'); } }
 function removeSel() { if (sel < 0) return; snap(); shapes.splice(sel, 1); select(-1); save(); toast('Gambar dihapus. Tekan Ctrl+Z untuk mengembalikan.'); }
 
 /* ---------- mode kursor: pilih, tarik pegangan, pindahkan ----------
@@ -389,7 +390,7 @@ cv.addEventListener('pointerdown', e => {
   e.preventDefault(); e.stopPropagation();
   const { x, y } = pt(e), p = fromXY(x, y); if (!p) return;
   if (tool === 'eraser') { const h = hitTest(x, y, e.pointerType === 'touch' ? 14 : 8); if (h) { snap(); shapes.splice(h.i, 1); save(); } return; }
-  if (tool === 'hline' || tool === 'vline') { snap(); shapes.push({ type: tool, a: p, c: color, w: 2 }); save(); setTool('cursor'); select(shapes.length - 1); return; }
+  if (tool === 'hline' || tool === 'vline') { snap(); shapes.push({ type: tool, a: p, c: color, w: 2 }); save(); setTool('cursor'); select(shapes.length - 1); hintOnce(); return; }
   if (tool === 'text') { showText(x, y, p); return; }
   if (tool === 'measure') { measure = { a: p, b: p }; drag = { x, y }; cv.setPointerCapture(e.pointerId); dirty = true; return; }
   if (pending) { pending.b = p; commit(); return; }
@@ -413,7 +414,7 @@ function commit() {
   if (!pending || !pending.b || !TWO.includes(pending.type)) return;
   snap();
   shapes.push({ type: pending.type, a: pending.a, b: pending.b, c: color, w: 2 });
-  pending = null; save(); setTool('cursor'); select(shapes.length - 1);
+  pending = null; save(); setTool('cursor'); select(shapes.length - 1); hintOnce();
 }
 
 /* ---------- teks ---------- */

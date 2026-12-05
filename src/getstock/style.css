@@ -305,3 +305,27 @@ select,.filters input,.row-form input,.calc input,.cmp-form input{border-radius:
   .chart-top .ind{margin-left:0}
 }
 @media (max-width:600px){.brand em,#updated{display:none}.top{padding:8px 12px}.mkt{order:1;margin-left:auto}.live{order:3;margin-left:0}.chart-top .tf button{padding:4px 8px}}
+
+/* pita info berjalan */
+.ticker{display:flex;align-items:center;gap:14px;padding:0 20px;height:40px;background:linear-gradient(90deg,#082a22,#0B2E26 30%,#0B2E26);border-bottom:1px solid var(--line);font-size:13px;color:#CFE7DF;overflow:hidden}
+.ticker[hidden]{display:none}
+.tk-lab{flex:none;display:flex;align-items:center;gap:8px}
+.tk-lab b{color:var(--acc);font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;white-space:nowrap}
+.tk-lab::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 0 rgba(232,169,12,.6);animation:tkp 2s infinite}
+@keyframes tkp{0%{box-shadow:0 0 0 0 rgba(232,169,12,.55)}70%{box-shadow:0 0 0 8px rgba(232,169,12,0)}100%{box-shadow:0 0 0 0 rgba(232,169,12,0)}}
+.tk-track{flex:1;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent);mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent)}
+.tk-list{display:flex;gap:30px;width:max-content;animation:tkm 90s linear infinite}
+.tk-track:hover .tk-list{animation-play-state:paused}
+@keyframes tkm{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.tk-i{white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.tk-i em{font-style:normal;color:var(--mut)}
+.tk-i b{font-weight:700;color:#fff}
+.tk-i i{font-style:normal;font-weight:700}
+.tk-i .up{color:var(--upT)}.tk-i .dn{color:var(--dnT)}
+.tk-i a{color:#fff;cursor:pointer;text-decoration:underline dotted rgba(255,255,255,.35);text-underline-offset:3px}
+.tk-i a:hover{color:var(--acc)}
+.tk-f{color:#CFE7DF}
+.tk-st{font-weight:700;color:#fff}.tk-st .dot{width:8px;height:8px;border-radius:50%;background:#64748b}
+.tk-st.on .dot{background:#22c55e;box-shadow:0 0 0 3px rgba(34,197,94,.25)}
+@media (max-width:640px){.tk-lab b{display:none}.ticker{padding:0 12px;gap:8px}}
+@media (prefers-reduced-motion:reduce){.tk-list{animation-duration:400s!important}}

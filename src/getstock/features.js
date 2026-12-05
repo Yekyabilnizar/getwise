@@ -57,6 +57,7 @@ const MK = {
     global: [['^IXIC', 'Nasdaq Composite'], ['^DJI', 'Dow Jones'], ['^RUT', 'Russell 2000'], ['^VIX', 'VIX (indeks ketakutan)'], ['^TNX', 'Imbal hasil obligasi 10 thn (%)'], ['DX-Y.NYB', 'Indeks dolar AS'], ['IDR=X', 'USD/IDR'], ['GC=F', 'Emas (USD/oz)'], ['CL=F', 'Minyak WTI (USD)'], ['BTC-USD', 'Bitcoin (USD)'], ['^JKSE', 'IHSG']] },
 };
 const mk = () => MK[G.state.market] || MK.id;
+Object.assign(G, { MK, mk, INFO });
 const sectorsOf = syms => [...new Set(syms.map(s => INFO[s]?.sector).filter(Boolean))];
 
 const short = s => s.replace(/\.JK$/, '');
