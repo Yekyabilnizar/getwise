@@ -32,6 +32,7 @@ Ubah `RULES` di `finance.js` (mis. batas upah JP tiap Maret), jalankan `node tes
 - Time frame 1m, 5m, 15m, 30m, 1j, 4j (gabungan candle 1 jam), harian, mingguan, bulanan.
 - Alat gambar grafik (`src/getstock/draw.js`): garis tren, garis diperpanjang, horizontal, vertikal, kotak, Fibonacci, teks, ukur, penghapus, magnet, undo. Klik gambar untuk memilih, tarik titik ujung/badan untuk mengedit, panel kecil untuk warna/tebal/hapus. Disimpan per saham di localStorage.
 - Screener (`src/getstock/screener.js`): 16 rekomendasi screener + screener pribadi (aturan harga/teknikal/fundamental, disimpan di localStorage). Fundamental lewat `/api/getstock/fundamentals` (maks. 10 simbol).
+- Prediksi (`src/getstock/forecast.js` = rumus murni, `prediksi.js` = tampilan): tren linear, Holt teredam, AR(5), Monte Carlo GBM, naif, gabungan, kanal regresi, skor sinyal MA/RSI/MACD + ATR, Fibonacci & support/resistance; uji mundur MAPE/arah/cakupan pita.
 - Pita info berjalan (`src/getstock/ticker.js`) mengikuti pasar Indonesia/AS. Roda mouse menggulir halaman; zoom roda hanya aktif setelah tombol Perbesar.
 - Cloudflare Workers Builds: Deploy command produksi harus `npx wrangler deploy` (bukan `versions upload`, yang tidak menayangkan versi baru).
 - Endpoint tambahan: `/api/getstock/bulk` (maks. 10 simbol, data harian untuk screener/bandingkan) dan `/api/getstock/profile` (fundamental, cache 6 jam). Semua endpoint multi-simbol dibatasi 10 simbol agar tetap di bawah batas 50 subrequest Workers gratis.
