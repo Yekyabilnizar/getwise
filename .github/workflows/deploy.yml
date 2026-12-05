@@ -1,0 +1,41 @@
+# Deploy otomatis ke Cloudflare Workers setiap ada push ke main (pengganti Workers Builds).
+# Perlu di GitHub → Settings → Secrets and variables → Actions:
+#   Secrets  : CLOUDFLARE_API_TOKEN (template "Edit Cloudflare Workers"), CLOUDFLARE_ACCOUNT_ID
+#   Variables: ADSENSE, GA_ID, GSC_VERIFY, CONTACT_EMAIL (opsional, sama seperti di Workers Builds)
+name: Deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Uji rumus
+        run: node tests/test.js
+      - name: Bangun situs
+        run: pip install jinja2 && python src/build.py
+        env:
+          SITE_BASE: https://wise.getcomput.com
+          STOCK_BASE: https://stock.getcomput.com
+          COMPUT_BASE: https://getcomput.com
+          ADSENSE: ${{ vars.ADSENSE }}
+          GA_ID: ${{ vars.GA_ID }}
+          GSC_VERIFY: ${{ vars.GSC_VERIFY }}
+          CONTACT_EMAIL: ${{ vars.CONTACT_EMAIL }}
+      - name: Deploy Worker
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy
