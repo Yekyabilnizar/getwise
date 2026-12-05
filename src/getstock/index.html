@@ -12,6 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="/getstock/style.css">
+<link rel="stylesheet" href="/getstock/akun.css">
 <script>try{document.documentElement.dataset.theme=JSON.parse(localStorage.getItem("theme")||'""')||"dark"}catch(e){}</script>
 </head>
 <body>
@@ -228,7 +229,7 @@
 
   <!-- ============ PORTOFOLIO ============ -->
   <div class="view" id="v-portofolio" hidden>
-    <div class="vhead"><div><h1>Portofolio &amp; alert harga</h1><p class="muted">Catat saham yang kamu miliki dan pasang alert harga. Semua data hanya tersimpan di browser ini.</p></div></div>
+    <div class="vhead"><div><h1>Portofolio &amp; alert harga</h1><p class="muted">Catat saham yang kamu miliki dan pasang alert harga. Data tersimpan di browser ini; masuk ke akun (tombol Masuk di atas) supaya tersinkron antarperangkat dan alert dikirim ke Telegram.</p></div></div>
     <section class="pf-sum" id="pfSum"></section>
     <section class="card">
       <h2>Kepemilikan</h2><span class="muted small pf-at" id="pfAt" aria-live="polite"></span>
@@ -373,5 +374,6 @@
 <script src="/getstock/berita.js"></script>
 <script src="/getstock/draw.js"></script>
 <script src="/getstock/ticker.js"></script>
+<script src="/getstock/akun.js"></script>
 </body>
 </html>

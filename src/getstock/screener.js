@@ -204,6 +204,8 @@ function activeDef() {
   const p = presets().find(x => x.id === active.id) || presets()[0];
   return { ...p, kind: 'preset' };
 }
+// data dari tab lain atau sinkronisasi akun (akun.js)
+window.addEventListener('storage', e => { if (e.key === 'screeners') { mine = store.get('screeners', []); renderLists(); } });
 function setActive(a) { active = a; store.set('scActive', a.kind === 'draft' ? { kind: 'preset', id: 'semua' } : a); renderLists(); run(); }
 
 /* ---------- tampilan: kartu rekomendasi & screener saya ---------- */

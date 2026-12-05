@@ -1,0 +1,461 @@
+/**
+ * GetStock – akun, sinkronisasi cloud, dan alert harga lewat Telegram/email.
+ *
+ * Penyimpanan: Cloudflare D1 (binding DB). Tabel dibuat otomatis saat pertama dipakai.
+ * Login: (1) Telegram – situs membuat kode, pengguna menekan Start di bot, bot menautkan chat ke akun;
+ *        (2) email magic link (opsional, butuh RESEND_API_KEY).
+ * Sesi: token acak di localStorage browser (header Authorization: Bearer), disimpan di D1 sebagai hash SHA-256.
+ *
+ * Pengaturan Worker (Settings → Variables and secrets):
+ *   TG_BOT_TOKEN    (Secret)  token bot dari @BotFather. Webhook dipasang otomatis.
+ *   RESEND_API_KEY  (Secret)  opsional, untuk login & alert lewat email (resend.com).
+ *   MAIL_FROM       (Text)    opsional, mis. "GetStock <alert@getcomput.com>" (domain harus terverifikasi di Resend).
+ *
+ *   GET  /api/akun/config            fitur yang aktif di server
+ *   POST /api/akun/tg/start          buat kode login/tautan Telegram -> { code, url }
+ *   GET  /api/akun/tg/poll?code=     { status: 'pending' | 'ok' | 'expired', token?, user? }
+ *   POST /api/akun/tg/webhook        dipanggil Telegram
+ *   POST /api/akun/email/start       { email } -> kirim tautan masuk
+ *   POST /api/akun/email/verify      { code } -> { token, user }
+ *   GET  /api/akun/me                profil;  PATCH: { notif_tg, notif_email };  DELETE: hapus akun & semua data
+ *   POST /api/akun/logout
+ *   GET  /api/akun/data              { items: { key: { v, t } }, hits: [...] }
+ *   PUT  /api/akun/data              { items: { key: { v, t } } }  (yang lebih baru menang)
+ *   POST /api/akun/alert-hit         alert tercapai saat halaman terbuka -> kirim notifikasi sekarang
+ *
+ * Cron (wrangler.jsonc → triggers.crons) memanggil runAlerts(): cek harga alert aktif semua pengguna dan kirim notifikasi.
+ */
+import { chart } from './getstock.js';
+
+export const SYNC_KEYS = ['watch_id', 'watch_us', 'pf', 'alerts', 'screeners'];
+const MAX_VALUE = 60000;           // byte per kunci
+const SESSION_DAYS = 365;
+const CODE_MIN = { tg: 10, email: 20 };
+const CRON_MAX_SYMBOLS = 30;       // batas 50 subrequest eksternal per eksekusi (paket gratis)
+const CRON_MAX_SENDS = 15;
+const SYM = /^[A-Za-z0-9.^=\-]{1,20}$/;
+
+const json = (data, status = 200) =>
+  new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+const fail = (error, status = 400) => json({ ok: false, error }, status);
+const now = () => Date.now();
+const enc = new TextEncoder();
+
+function randomId(bytes = 18) {
+  const a = crypto.getRandomValues(new Uint8Array(bytes));
+  return btoa(String.fromCharCode(...a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+async function sha256(s) {
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(s)));
+  return [...h].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+const hostOf = env => env.STOCK_HOST || 'stock.getcomput.com';
+const short = s => String(s).replace(/\.JK$/, '');
+const escHtml = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmt = (v, cur) => {
+  if (v == null || !isFinite(v)) return '-';
+  const d = cur === 'IDR' || Math.abs(v) >= 10000 ? 0 : 2;
+  return Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
+};
+
+/* ---------------- database ---------------- */
+const SCHEMA = [
+  'CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, email TEXT UNIQUE, tg_chat TEXT UNIQUE, tg_name TEXT, notif_tg INTEGER NOT NULL DEFAULT 1, notif_email INTEGER NOT NULL DEFAULT 1, created INTEGER)',
+  'CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, created INTEGER, expires INTEGER)',
+  'CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id)',
+  'CREATE TABLE IF NOT EXISTS codes (code TEXT PRIMARY KEY, kind TEXT NOT NULL, email TEXT, user_id TEXT, status TEXT NOT NULL, created INTEGER, expires INTEGER)',
+  'CREATE TABLE IF NOT EXISTS kv (user_id TEXT NOT NULL, k TEXT NOT NULL, v TEXT NOT NULL, t INTEGER NOT NULL, PRIMARY KEY (user_id, k))',
+  'CREATE INDEX IF NOT EXISTS kv_k ON kv(k)',
+  'CREATE TABLE IF NOT EXISTS hits (user_id TEXT NOT NULL, alert_id INTEGER NOT NULL, armed INTEGER NOT NULL, price REAL, t INTEGER, PRIMARY KEY (user_id, alert_id, armed))',
+  'CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)',
+];
+let schemaReady = null;
+function db(env) {
+  if (!env.DB) throw Object.assign(new Error('Akun belum aktif di server (database belum terpasang).'), { status: 503 });
+  if (!schemaReady) schemaReady = env.DB.batch(SCHEMA.map(q => env.DB.prepare(q))).catch(e => { schemaReady = null; throw e; });
+  return schemaReady.then(() => env.DB);
+}
+const one = (D, q, ...a) => D.prepare(q).bind(...a).first();
+const all = async (D, q, ...a) => (await D.prepare(q).bind(...a).all()).results || [];
+const run = (D, q, ...a) => D.prepare(q).bind(...a).run();
+async function metaGet(D, k) { const r = await one(D, 'SELECT v FROM meta WHERE k = ?', k); return r ? r.v : null; }
+const metaSet = (D, k, v) => run(D, 'INSERT INTO meta (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v', k, v);
+
+const publicUser = u => u && ({
+  id: u.id, email: u.email || null, telegram: u.tg_chat ? (u.tg_name || 'Telegram') : null,
+  notif_tg: !!u.notif_tg, notif_email: !!u.notif_email,
+});
+
+async function newSession(D, userId) {
+  const token = randomId(32);
+  await run(D, 'INSERT INTO sessions (hash, user_id, created, expires) VALUES (?, ?, ?, ?)', await sha256(token), userId, now(), now() + SESSION_DAYS * 864e5);
+  return token;
+}
+async function authUser(D, request) {
+  const m = (request.headers.get('authorization') || '').match(/^Bearer\s+([\w-]{20,80})$/);
+  if (!m) return null;
+  const hash = await sha256(m[1]);
+  const u = await one(D, 'SELECT u.*, s.hash AS shash FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.hash = ? AND s.expires > ?', hash, now());
+  return u || null;
+}
+async function createUser(D, fields) {
+  const id = randomId(12);
+  await run(D, 'INSERT INTO users (id, email, tg_chat, tg_name, created) VALUES (?, ?, ?, ?, ?)', id, fields.email || null, fields.tg_chat || null, fields.tg_name || null, now());
+  return one(D, 'SELECT * FROM users WHERE id = ?', id);
+}
+// gabungkan akun `from` ke `into` (data `into` diutamakan bila kunci sama)
+async function mergeUsers(D, from, into) {
+  await D.batch([
+    D.prepare('INSERT OR IGNORE INTO kv (user_id, k, v, t) SELECT ?, k, v, t FROM kv WHERE user_id = ?').bind(into, from),
+    D.prepare('DELETE FROM kv WHERE user_id = ?').bind(from),
+    D.prepare('INSERT OR IGNORE INTO hits (user_id, alert_id, armed, price, t) SELECT ?, alert_id, armed, price, t FROM hits WHERE user_id = ?').bind(into, from),
+    D.prepare('DELETE FROM hits WHERE user_id = ?').bind(from),
+    D.prepare('UPDATE sessions SET user_id = ? WHERE user_id = ?').bind(into, from),
+    D.prepare('DELETE FROM users WHERE id = ?').bind(from),
+  ]);
+}
+
+/* ---------------- Telegram ---------------- */
+const tgSecret = token => sha256('getstock-webhook:' + token).then(h => h.slice(0, 48));
+async function tgApi(env, method, body) {
+  try {
+    const r = await fetch(`https://api.telegram.org/bot${env.TG_BOT_TOKEN}/${method}`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!j.ok) console.log('telegram', method, r.status, j.description);
+    return j;
+  } catch (e) { console.log('telegram', method, e && e.message); return { ok: false }; }
+}
+const tgSend = (env, chat, html) => tgApi(env, 'sendMessage', { chat_id: chat, text: html, parse_mode: 'HTML', disable_web_page_preview: true });
+
+// Pasang webhook & ambil username bot (sekali per token). Dipanggil dari config dan cron.
+async function ensureTelegram(env, D) {
+  if (!env.TG_BOT_TOKEN) return null;
+  const tokHash = (await sha256(env.TG_BOT_TOKEN)).slice(0, 16);
+  const url = `https://${hostOf(env)}/api/akun/tg/webhook`;
+  let m = null;
+  try { m = JSON.parse((await metaGet(D, 'tg')) || 'null'); } catch {}
+  if (m && m.tokHash === tokHash && m.url === url && m.username) return m.username;
+  const me = await tgApi(env, 'getMe');
+  if (!me.ok) return null;
+  const set = await tgApi(env, 'setWebhook', { url, secret_token: await tgSecret(env.TG_BOT_TOKEN), allowed_updates: ['message'], drop_pending_updates: true });
+  if (!set.ok) return me.result.username;
+  await tgApi(env, 'setMyCommands', { commands: [
+    { command: 'alert', description: 'Lihat alert harga yang aktif' },
+    { command: 'mati', description: 'Matikan notifikasi Telegram' },
+    { command: 'nyala', description: 'Nyalakan lagi notifikasi Telegram' },
+  ] });
+  await metaSet(D, 'tg', JSON.stringify({ tokHash, url, username: me.result.username }));
+  return me.result.username;
+}
+
+async function tgWebhook(request, env, D) {
+  if (!env.TG_BOT_TOKEN) return fail('Telegram belum dikonfigurasi.', 503);
+  if (request.headers.get('x-telegram-bot-api-secret-token') !== await tgSecret(env.TG_BOT_TOKEN)) return fail('Tidak diizinkan.', 403);
+  const upd = await request.json().catch(() => null);
+  const msg = upd && upd.message;
+  if (!msg || !msg.chat || msg.chat.type !== 'private' || typeof msg.text !== 'string') return json({ ok: true });
+  const chat = String(msg.chat.id);
+  const from = msg.from || {};
+  const name = from.username ? '@' + from.username : [from.first_name, from.last_name].filter(Boolean).join(' ').slice(0, 60) || 'Telegram';
+  const site = `https://${hostOf(env)}/`;
+  const text = msg.text.trim();
+  const user = await one(D, 'SELECT * FROM users WHERE tg_chat = ?', chat);
+
+  const start = text.match(/^\/start(?:@\w+)?(?:\s+([\w-]{8,40}))?$/);
+  if (start && start[1]) {
+    const c = await one(D, "SELECT * FROM codes WHERE code = ? AND kind = 'tg'", start[1]);
+    if (!c || c.status !== 'pending' || c.expires < now()) {
+      await tgSend(env, chat, `Kode masuk sudah kedaluwarsa atau sudah dipakai. Buka <a href="${site}">GetStock</a> lalu tekan <b>Masuk dengan Telegram</b> lagi.`);
+      return json({ ok: true });
+    }
+    let uid;
+    if (c.user_id) { // menautkan Telegram ke akun yang sedang masuk (mis. akun email)
+      if (user && user.id !== c.user_id) {
+        if (user.email) {
+          await run(D, "UPDATE codes SET status = 'conflict' WHERE code = ?", c.code);
+          await tgSend(env, chat, 'Telegram ini sudah terhubung ke akun GetStock lain yang memakai email. Keluar dari akun itu dulu, atau hapus akunnya, lalu coba lagi.');
+          return json({ ok: true });
+        }
+        await mergeUsers(D, user.id, c.user_id);
+      }
+      await run(D, 'UPDATE users SET tg_chat = ?, tg_name = ?, notif_tg = 1 WHERE id = ?', chat, name, c.user_id);
+      uid = c.user_id;
+      await tgSend(env, chat, `✅ Telegram terhubung ke akun GetStock kamu. Alert harga akan dikirim ke sini walau browser ditutup.\n\nKetik /alert untuk melihat alert aktif.`);
+    } else {
+      const u = user || await createUser(D, { tg_chat: chat, tg_name: name });
+      if (user && user.tg_name !== name) await run(D, 'UPDATE users SET tg_name = ? WHERE id = ?', name, user.id);
+      uid = u.id;
+      await tgSend(env, chat, `✅ Berhasil masuk ke GetStock${user ? '' : ' (akun baru dibuat)'}. Kembali ke browser, halaman akan lanjut sendiri.\n\nAlert harga akan dikirim ke chat ini walau browser ditutup. Ketik /alert untuk melihat alert aktif.`);
+    }
+    await run(D, "UPDATE codes SET status = 'ok', user_id = ? WHERE code = ?", uid, c.code);
+    return json({ ok: true });
+  }
+  if (!user) {
+    await tgSend(env, chat, `Halo! Ini bot notifikasi <b>GetStock</b>.\n\nUntuk menghubungkan, buka <a href="${site}">${escHtml(hostOf(env))}</a>, tekan <b>Akun</b> → <b>Masuk dengan Telegram</b>.`);
+    return json({ ok: true });
+  }
+  if (/^\/mati\b/.test(text)) {
+    await run(D, 'UPDATE users SET notif_tg = 0 WHERE id = ?', user.id);
+    await tgSend(env, chat, '🔕 Notifikasi Telegram dimatikan. Ketik /nyala untuk menyalakan lagi.');
+  } else if (/^\/nyala\b/.test(text)) {
+    await run(D, 'UPDATE users SET notif_tg = 1 WHERE id = ?', user.id);
+    await tgSend(env, chat, '🔔 Notifikasi Telegram menyala lagi.');
+  } else if (/^\/alert\b/.test(text)) {
+    const act = await activeAlerts(D, user.id);
+    await tgSend(env, chat, act.length
+      ? '<b>Alert aktif</b>\n' + act.map(a => `• ${escHtml(short(a.s))} ${a.dir === 'above' ? 'naik ke ≥' : 'turun ke ≤'} ${fmt(a.px, a.s.endsWith('.JK') ? 'IDR' : '')}`).join('\n') + `\n\nUbah alert di <a href="${site}#portofolio">GetStock</a>.`
+      : `Belum ada alert aktif. Pasang alert di <a href="${site}#portofolio">GetStock → Portofolio &amp; alert</a>.`);
+  } else {
+    await tgSend(env, chat, `Akun ini terhubung ke GetStock${user.notif_tg ? '' : ' (notifikasi sedang dimatikan)'}.\n\n/alert – lihat alert aktif\n/mati – matikan notifikasi\n/nyala – nyalakan notifikasi`);
+  }
+  return json({ ok: true });
+}
+
+/* ---------------- email (Resend) ---------------- */
+const EMAIL_RE = /^[^\s@<>"',;]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$/;
+async function sendEmail(env, to, subject, html, text) {
+  try {
+    const r = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ from: env.MAIL_FROM || 'GetStock <alert@getcomput.com>', to: [to], subject, html, text }),
+    });
+    if (!r.ok) console.log('resend', r.status, (await r.text()).slice(0, 300));
+    return r.ok;
+  } catch (e) { console.log('resend', e && e.message); return false; }
+}
+const mailWrap = (title, body) => `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:20px;color:#1B1748"><h2 style="margin:0 0 12px">${title}</h2>${body}<p style="color:#888;font-size:12px;margin-top:24px">GetStock · keluarga GetComput</p></div>`;
+
+/* ---------------- alert ---------------- */
+const validAlert = a => a && SYM.test(a.s || '') && (a.dir === 'above' || a.dir === 'below') && isFinite(a.px) && Number.isFinite(+a.id);
+const armedOf = a => +(a.armed || a.id);
+async function activeAlerts(D, userId) {
+  const row = await one(D, "SELECT v FROM kv WHERE user_id = ? AND k = 'alerts'", userId);
+  let list = []; try { list = JSON.parse(row ? row.v : '[]'); } catch {}
+  if (!Array.isArray(list)) return [];
+  const hits = new Set((await all(D, 'SELECT alert_id, armed FROM hits WHERE user_id = ?', userId)).map(h => h.alert_id + ':' + h.armed));
+  return list.filter(a => validAlert(a) && a.on !== false && !hits.has(+a.id + ':' + armedOf(a)));
+}
+function alertText(a, price, cur) {
+  return `${short(a.s)} ${a.dir === 'above' ? 'naik ke' : 'turun ke'} ${fmt(price, cur)} (target ${a.dir === 'above' ? '≥' : '≤'} ${fmt(a.px, cur)})`;
+}
+// catat alert tercapai (sekali per alert per kali diaktifkan) lalu kirim notifikasi. Return true bila baru.
+async function fire(env, D, user, a, price, cur) {
+  const r = await run(D, 'INSERT OR IGNORE INTO hits (user_id, alert_id, armed, price, t) VALUES (?, ?, ?, ?, ?)', user.id, +a.id, armedOf(a), price, now());
+  if (!r.meta || !r.meta.changes) return false;
+  const msg = alertText(a, price, cur);
+  const link = `https://${hostOf(env)}/#${encodeURIComponent(a.s)}`;
+  const jobs = [];
+  if (user.tg_chat && user.notif_tg && env.TG_BOT_TOKEN) jobs.push(tgSend(env, user.tg_chat, `🔔 <b>Alert GetStock</b>\n${escHtml(msg)}\n\n<a href="${link}">Buka grafik ${escHtml(short(a.s))}</a>`));
+  if (user.email && user.notif_email && env.RESEND_API_KEY) jobs.push(sendEmail(env, user.email, `🔔 Alert ${short(a.s)}: ${msg}`,
+    mailWrap('Alert harga tercapai', `<p style="font-size:16px">${escHtml(msg)}</p><p><a href="${link}">Buka grafik ${escHtml(short(a.s))} di GetStock</a></p><p style="color:#888;font-size:12px">Harga dari Yahoo Finance; saham IDX bisa tertunda sekitar 10 menit. Atur notifikasi di menu Akun GetStock.</p>`),
+    `${msg}\n\n${link}`));
+  await Promise.allSettled(jobs);
+  return true;
+}
+
+// Jam bursa (UTC) dengan sedikit kelonggaran. IDX 09:00–16:15 WIB; AS 09:30–16:00 New York (EDT/EST).
+function marketOpen(sym, d = new Date()) {
+  const day = d.getUTCDay(), m = d.getUTCHours() * 60 + d.getUTCMinutes();
+  const wk = day >= 1 && day <= 5;
+  if (/\.JK$|^\^JK/.test(sym)) return wk && m >= 115 && m <= 560;
+  if (/^[A-Z]{1,5}([.-][AB])?$/.test(sym) || /^\^(GSPC|IXIC|DJI|RUT|NDX|VIX)$/.test(sym)) return wk && m >= 805 && m <= 1265;
+  return true; // kripto, valas, dll.
+}
+
+export async function runAlerts(env) {
+  if (!env.DB) return;
+  const D = await db(env);
+  try { await ensureTelegram(env, D); } catch (e) { console.log('tg setup', e && e.message); }
+  await run(D, 'DELETE FROM codes WHERE expires < ?', now() - 864e5);
+  await run(D, 'DELETE FROM sessions WHERE expires < ?', now());
+
+  const rows = await all(D, `SELECT u.id, u.email, u.tg_chat, u.notif_tg, u.notif_email, kv.v FROM kv JOIN users u ON u.id = kv.user_id
+    WHERE kv.k = 'alerts' AND ((u.tg_chat IS NOT NULL AND u.notif_tg = 1) OR (u.email IS NOT NULL AND u.notif_email = 1))`);
+  if (!rows.length) return;
+  const hitRows = await all(D, 'SELECT user_id, alert_id, armed FROM hits');
+  const hit = new Set(hitRows.map(h => `${h.user_id}:${h.alert_id}:${h.armed}`));
+  const jobs = []; // { user, a }
+  for (const r of rows) {
+    let list; try { list = JSON.parse(r.v); } catch { continue; }
+    if (!Array.isArray(list)) continue;
+    for (const a of list) if (validAlert(a) && a.on !== false && !hit.has(`${r.id}:${+a.id}:${armedOf(a)}`)) jobs.push({ user: r, a: { ...a, s: a.s.toUpperCase(), px: +a.px } });
+  }
+  const d = new Date();
+  let syms = [...new Set(jobs.map(j => j.a.s))].filter(s => marketOpen(s, d)).sort();
+  if (!syms.length) return;
+  if (syms.length > CRON_MAX_SYMBOLS) { // bergiliran supaya semua simbol kebagian
+    const off = (+(await metaGet(D, 'cron_off')) || 0) % syms.length;
+    syms = [...syms.slice(off), ...syms.slice(0, off)].slice(0, CRON_MAX_SYMBOLS);
+    await metaSet(D, 'cron_off', String(off + CRON_MAX_SYMBOLS));
+  }
+  const px = {};
+  await Promise.all(syms.map(async s => {
+    try { const q = await chart(s, '5d', '1d', null, 60); if (q.price != null) px[s] = { price: q.price, cur: q.currency }; }
+    catch (e) { console.log('cron price', s, e && e.message); }
+  }));
+  let sent = 0;
+  for (const { user, a } of jobs) {
+    const q = px[a.s];
+    if (!q) continue;
+    if ((a.dir === 'above' && q.price >= a.px) || (a.dir === 'below' && q.price <= a.px)) {
+      if (sent >= CRON_MAX_SENDS) break; // sisanya dikirim pada putaran berikutnya
+      if (await fire(env, D, user, a, q.price, q.cur)) sent++;
+    }
+  }
+  if (sent) console.log('alert terkirim', sent);
+}
+
+/* ---------------- HTTP ---------------- */
+async function body(request) {
+  if (+(request.headers.get('content-length') || 0) > 400000) throw Object.assign(new Error('Data terlalu besar.'), { status: 413 });
+  try { return await request.json(); } catch { throw Object.assign(new Error('Format data tidak valid.'), { status: 400 }); }
+}
+
+async function route(request, env, url) {
+  const p = url.pathname.replace(/^\/api\/akun\/?/, '');
+  const M = request.method;
+  if (p === 'config') {
+    const out = { ok: true, db: !!env.DB, telegram: null, email: !!(env.DB && env.RESEND_API_KEY) };
+    if (env.DB && env.TG_BOT_TOKEN) { try { out.telegram = await ensureTelegram(env, await db(env)); } catch (e) { console.log('tg config', e && e.message); } }
+    return json(out);
+  }
+  const D = await db(env);
+  if (p === 'tg/webhook' && M === 'POST') return tgWebhook(request, env, D);
+
+  // hanya terima permintaan tulis dari situs sendiri
+  const origin = request.headers.get('origin');
+  if (M !== 'GET' && origin && new URL(origin).host !== url.host) return fail('Asal permintaan tidak valid.', 403);
+  const user = await authUser(D, request);
+
+  if (p === 'tg/start' && M === 'POST') {
+    if (!env.TG_BOT_TOKEN) return fail('Login Telegram belum aktif di server.', 503);
+    const bot = await ensureTelegram(env, D);
+    if (!bot) return fail('Bot Telegram belum siap. Coba lagi sebentar.', 503);
+    const code = randomId(15);
+    await run(D, "INSERT INTO codes (code, kind, user_id, status, created, expires) VALUES (?, 'tg', ?, 'pending', ?, ?)", code, user ? user.id : null, now(), now() + CODE_MIN.tg * 6e4);
+    return json({ ok: true, code, url: `https://t.me/${bot}?start=${code}`, expiresIn: CODE_MIN.tg * 60 });
+  }
+  if (p === 'tg/poll' && M === 'GET') {
+    const code = url.searchParams.get('code') || '';
+    const c = await one(D, "SELECT * FROM codes WHERE code = ? AND kind = 'tg'", code);
+    if (!c) return fail('Kode tidak ditemukan.', 404);
+    if (c.status === 'conflict') { await run(D, "UPDATE codes SET status = 'used' WHERE code = ?", code); return json({ ok: false, status: 'conflict', error: 'Telegram itu sudah terhubung ke akun lain.' }); }
+    if (c.status === 'pending') return json({ ok: true, status: c.expires < now() ? 'expired' : 'pending' });
+    if (c.status !== 'ok') return json({ ok: false, status: 'expired' });
+    const done = await run(D, "UPDATE codes SET status = 'used' WHERE code = ? AND status = 'ok'", code);
+    if (!done.meta || !done.meta.changes) return json({ ok: false, status: 'expired' });
+    const u = await one(D, 'SELECT * FROM users WHERE id = ?', c.user_id);
+    if (!u) return json({ ok: false, status: 'expired' });
+    const token = user && user.id === u.id ? null : await newSession(D, u.id); // sudah masuk: cukup tautkan
+    return json({ ok: true, status: 'ok', token, user: publicUser(u) });
+  }
+  if (p === 'email/start' && M === 'POST') {
+    if (!env.RESEND_API_KEY) return fail('Login email belum aktif di server.', 503);
+    const d = await body(request);
+    const email = String(d.email || '').trim().toLowerCase();
+    if (!EMAIL_RE.test(email)) return fail('Format email tidak valid.');
+    const hour = await one(D, "SELECT COUNT(*) AS n FROM codes WHERE kind = 'email' AND email = ? AND created > ?", email, now() - 36e5);
+    const day = await one(D, "SELECT COUNT(*) AS n FROM codes WHERE kind = 'email' AND created > ?", now() - 864e5);
+    if (hour.n >= 3) return fail('Terlalu sering. Cek kotak masuk (dan folder spam), atau coba lagi 1 jam lagi.', 429);
+    if (day.n >= 80) return fail('Batas kirim email hari ini tercapai. Coba lagi besok atau masuk dengan Telegram.', 429);
+    const code = randomId(24);
+    await run(D, "INSERT INTO codes (code, kind, email, user_id, status, created, expires) VALUES (?, 'email', ?, ?, 'pending', ?, ?)", code, email, user ? user.id : null, now(), now() + CODE_MIN.email * 6e4);
+    const link = `https://${hostOf(env)}/?masuk=${code}`;
+    const ok = await sendEmail(env, email, user ? 'Konfirmasi email untuk GetStock' : 'Tautan masuk GetStock',
+      mailWrap(user ? 'Konfirmasi email' : 'Masuk ke GetStock', `<p>Klik tombol di bawah untuk ${user ? 'menghubungkan email ini ke akun GetStock kamu' : 'masuk'}. Tautan berlaku ${CODE_MIN.email} menit dan hanya bisa dipakai sekali.</p><p><a href="${link}" style="display:inline-block;background:#4F46E5;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:bold">${user ? 'Hubungkan email' : 'Masuk ke GetStock'}</a></p><p style="color:#888;font-size:12px">Kalau kamu tidak meminta ini, abaikan saja email ini.</p>`),
+      `Buka tautan ini untuk ${user ? 'menghubungkan email' : 'masuk ke GetStock'} (berlaku ${CODE_MIN.email} menit):\n${link}`);
+    if (!ok) return fail('Email belum bisa dikirim. Coba lagi nanti.', 502);
+    return json({ ok: true });
+  }
+  if (p === 'email/verify' && M === 'POST') {
+    const d = await body(request);
+    const code = String(d.code || '');
+    const c = await one(D, "SELECT * FROM codes WHERE code = ? AND kind = 'email'", code);
+    if (!c || c.status !== 'pending' || c.expires < now()) return fail('Tautan sudah kedaluwarsa atau sudah dipakai. Minta tautan baru.', 410);
+    await run(D, "UPDATE codes SET status = 'used' WHERE code = ?", code);
+    const owner = await one(D, 'SELECT * FROM users WHERE email = ?', c.email);
+    let u;
+    if (c.user_id) { // tautkan email ke akun yang meminta
+      if (owner && owner.id !== c.user_id) {
+        if (owner.tg_chat) return fail('Email itu sudah dipakai akun GetStock lain.', 409);
+        await mergeUsers(D, owner.id, c.user_id);
+      }
+      await run(D, 'UPDATE users SET email = ?, notif_email = 1 WHERE id = ?', c.email, c.user_id);
+      u = await one(D, 'SELECT * FROM users WHERE id = ?', c.user_id);
+    } else u = owner || await createUser(D, { email: c.email });
+    if (!u) return fail('Akun tidak ditemukan.', 404);
+    const token = user && user.id === u.id ? null : await newSession(D, u.id);
+    return json({ ok: true, token, user: publicUser(u) });
+  }
+
+  if (!user) return fail('Silakan masuk dulu.', 401);
+
+  if (p === 'me') {
+    if (M === 'GET') return json({ ok: true, user: publicUser(user) });
+    if (M === 'PATCH') {
+      const d = await body(request);
+      if ('notif_tg' in d) await run(D, 'UPDATE users SET notif_tg = ? WHERE id = ?', d.notif_tg ? 1 : 0, user.id);
+      if ('notif_email' in d) await run(D, 'UPDATE users SET notif_email = ? WHERE id = ?', d.notif_email ? 1 : 0, user.id);
+      return json({ ok: true, user: publicUser(await one(D, 'SELECT * FROM users WHERE id = ?', user.id)) });
+    }
+    if (M === 'DELETE') {
+      await D.batch(['kv', 'hits', 'sessions'].map(t => D.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(user.id))
+        .concat([D.prepare('DELETE FROM codes WHERE user_id = ?').bind(user.id), D.prepare('DELETE FROM users WHERE id = ?').bind(user.id)]));
+      return json({ ok: true });
+    }
+  }
+  if (p === 'logout' && M === 'POST') { await run(D, 'DELETE FROM sessions WHERE hash = ?', user.shash); return json({ ok: true }); }
+  if (p === 'unlink' && M === 'POST') {
+    const d = await body(request);
+    if (d.what === 'telegram' && user.tg_chat) {
+      if (!user.email) return fail('Tambahkan email dulu sebelum memutus Telegram, supaya tetap bisa masuk.');
+      await run(D, 'UPDATE users SET tg_chat = NULL, tg_name = NULL WHERE id = ?', user.id);
+    } else if (d.what === 'email' && user.email) {
+      if (!user.tg_chat) return fail('Hubungkan Telegram dulu sebelum menghapus email, supaya tetap bisa masuk.');
+      await run(D, 'UPDATE users SET email = NULL WHERE id = ?', user.id);
+    }
+    return json({ ok: true, user: publicUser(await one(D, 'SELECT * FROM users WHERE id = ?', user.id)) });
+  }
+  if (p === 'data') {
+    if (M === 'PUT') {
+      const d = await body(request);
+      const items = d && typeof d.items === 'object' ? d.items : {};
+      const stmts = [];
+      for (const k of Object.keys(items)) {
+        if (!SYNC_KEYS.includes(k)) continue;
+        const it = items[k] || {};
+        const v = JSON.stringify(it.v ?? null), t = Math.min(+it.t || 0, now() + 6e4);
+        if (!Array.isArray(it.v) || v.length > MAX_VALUE || !t) return fail(`Data ${k} tidak valid atau terlalu besar.`);
+        stmts.push(D.prepare('INSERT INTO kv (user_id, k, v, t) VALUES (?, ?, ?, ?) ON CONFLICT(user_id, k) DO UPDATE SET v = excluded.v, t = excluded.t WHERE excluded.t > kv.t').bind(user.id, k, v, t));
+      }
+      if (stmts.length) await D.batch(stmts);
+    } else if (M !== 'GET') return fail('Metode tidak diizinkan.', 405);
+    const rows = await all(D, 'SELECT k, v, t FROM kv WHERE user_id = ?', user.id);
+    const out = {};
+    rows.forEach(r => { try { out[r.k] = { v: JSON.parse(r.v), t: r.t }; } catch {} });
+    const hits = await all(D, 'SELECT alert_id AS id, armed, price, t FROM hits WHERE user_id = ? ORDER BY t DESC LIMIT 300', user.id);
+    return json({ ok: true, items: out, hits, user: publicUser(user) });
+  }
+  if (p === 'alert-hit' && M === 'POST') {
+    const d = await body(request);
+    const a = { id: +d.id, armed: +d.armed || +d.id, s: String(d.s || '').toUpperCase(), dir: d.dir, px: +d.px };
+    const price = +d.price;
+    if (!validAlert(a) || !isFinite(price)) return fail('Data alert tidak valid.');
+    const recent = await one(D, 'SELECT COUNT(*) AS n FROM hits WHERE user_id = ? AND t > ?', user.id, now() - 36e5);
+    if (recent.n >= 60) return fail('Terlalu banyak alert dalam 1 jam.', 429);
+    const sent = await fire(env, D, user, a, price, a.s.endsWith('.JK') ? 'IDR' : '');
+    return json({ ok: true, sent });
+  }
+  return fail('Tidak ditemukan.', 404);
+}
+
+export async function handleAkun(request, env, ctx, url) {
+  try { return await route(request, env, url); }
+  catch (e) {
+    if (!e.status) console.log('akun error', e && e.stack);
+    return fail(e.status ? e.message : 'Terjadi kesalahan. Silakan coba lagi.', e.status || 500);
+  }
+}
