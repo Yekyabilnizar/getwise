@@ -34,6 +34,10 @@ Ubah `RULES` di `finance.js` (mis. batas upah JP tiap Maret), jalankan `node tes
 - Screener (`src/getstock/screener.js`): 16 rekomendasi screener + screener pribadi (aturan harga/teknikal/fundamental, disimpan di localStorage). Fundamental lewat `/api/getstock/fundamentals` (maks. 10 simbol).
 - Prediksi (`src/getstock/forecast.js` = rumus murni, `prediksi.js` = tampilan): tren linear, Holt teredam, AR(5), Monte Carlo GBM, naif, gabungan, kanal regresi, skor sinyal MA/RSI/MACD + ATR, Fibonacci & support/resistance; uji mundur MAPE/arah/cakupan pita.
 - Multi grafik (`src/getstock/multi.js`): 1, 2, atau 4 grafik (kiri atas, kanan atas, kiri bawah, kanan bawah), tiap panel punya kode saham & time frame sendiri; disimpan per pasar.
+- Backtest (`strategi.js` = mesin murni, `backtest.js` = tampilan): golden/death cross, EMA, RSI, MACD, Bollinger, breakout + stop loss/take profit; dibanding beli & tahan (CAGR, drawdown, win rate, Sharpe), biaya IDX 0,15%/0,25%.
+- Korelasi & sektor (`korelasi.js`): heatmap korelasi return harian (watchlist/pilihan sendiri) dan peta rotasi sektor vs indeks.
+- Kalender (`kalender.js`, API `/api/getstock/events`): ex-dividen, pembayaran dividen, laporan keuangan, stock split dari Yahoo; peringkat dividen 12 bulan. RUPS & IPO belum ada sumber gratis.
+- Berita & sentimen (`berita.js`, API `/api/getstock/news` di `worker/stockextra.js`): Google News RSS + Yahoo, nada judul dari kamus kata Indonesia/Inggris.
 - Tema gelap/terang: tombol di header, diingat di browser (`localStorage.theme`), semua grafik ikut berganti warna.
 - Pita info berjalan (`src/getstock/ticker.js`) mengikuti pasar Indonesia/AS. Roda mouse menggulir halaman; zoom roda hanya aktif setelah tombol Perbesar.
 - Cloudflare Workers Builds: Deploy command produksi harus `npx wrangler deploy` (bukan `versions upload`, yang tidak menayangkan versi baru).

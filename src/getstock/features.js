@@ -119,7 +119,7 @@ const chartOpts = {
 };
 
 /* ---------- router ---------- */
-const VIEWS = ['pasar', 'saham', 'multi', 'screener', 'prediksi', 'bandingkan', 'portofolio'];
+const VIEWS = ['pasar', 'saham', 'multi', 'screener', 'prediksi', 'backtest', 'bandingkan', 'korelasi', 'kalender', 'portofolio'];
 G.view = null;
 function show(v, fromOpen) {
   if (!VIEWS.includes(v)) v = 'pasar';
@@ -134,6 +134,7 @@ function show(v, fromOpen) {
   if (v === 'prediksi' && G.loadPrediksi) G.loadPrediksi();
   if (v === 'multi' && G.loadMulti) G.loadMulti();
   if (v === 'portofolio') refreshPf();
+  if (G.loaders && G.loaders[v]) G.loaders[v]();
   if (v === 'saham') {
     if (location.hash === '#saham') history.replaceState(null, '', '#' + encodeURIComponent(G.state.symbol));
     if (!fromOpen && prev !== 'saham') G.reload();
@@ -559,7 +560,7 @@ G.tick = () => {
   if (G.view === 'portofolio' || alerts.some(a => a.on) || (pf.length && tickN % 4 === 0)) refreshPf();
 };
 
-Object.assign(G, { bulk, sectorsOf, short, pct, sum, API, normSym });
+Object.assign(G, { bulk, pool, sectorsOf, short, pct, sum, API, normSym, maxDrawdown });
 route();
 refreshPf();
 }
