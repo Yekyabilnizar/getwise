@@ -35,7 +35,7 @@ const INDS = [
   { k: 'bb', label: 'Bollinger', color: '#64748b', on: false },
 ];
 
-const ROUTES = ['pasar', 'saham', 'screener', 'prediksi', 'bandingkan', 'portofolio'];
+const ROUTES = ['pasar', 'saham', 'multi', 'screener', 'prediksi', 'bandingkan', 'portofolio'];
 const hashSym = () => { const h = decodeURIComponent(location.hash.slice(1)); return h && !ROUTES.includes(h) ? h : ''; };
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
@@ -86,10 +86,34 @@ const base = {
   handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
   handleScale: { mouseWheel: false, pinch: true, axisPressedMouseMove: true, axisDoubleClickReset: true },
 };
-const cMain = LW.createChart($('cMain'), base);
+
+/* ---------- tema gelap / terang ---------- */
+const CHARTS = new Set();
+function chartTheme() {
+  const light = document.documentElement.dataset.theme === 'light';
+  const grid = light ? 'rgba(16,36,31,.07)' : 'rgba(157,184,175,.07)', border = light ? 'rgba(16,36,31,.15)' : '#1b4236';
+  return {
+    layout: { textColor: light ? '#4b6159' : '#9DB8AF' },
+    grid: { vertLines: { color: grid }, horzLines: { color: grid } },
+    rightPriceScale: { borderColor: border }, timeScale: { borderColor: border },
+    crosshair: { vertLine: { labelBackgroundColor: light ? '#0b2e26' : '#14503f' }, horzLine: { labelBackgroundColor: light ? '#0b2e26' : '#14503f' } },
+  };
+}
+const regChart = ch => { CHARTS.add(ch); ch.applyOptions(chartTheme()); return ch; };
+const dropChart = ch => { CHARTS.delete(ch); ch.remove(); };
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  store.set('theme', t);
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', t === 'light' ? '#ffffff' : '#0B2E26');
+  const b = $('themeBtn'); if (b) { b.title = t === 'light' ? 'Ganti ke tampilan gelap' : 'Ganti ke tampilan terang'; b.setAttribute('aria-label', b.title); }
+  const o = chartTheme(); CHARTS.forEach(ch => { try { ch.applyOptions(o); } catch {} });
+}
+$('themeBtn').addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'));
+setTheme(document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
+const cMain = regChart(LW.createChart($('cMain'), base));
 const sub = { ...base, layout: { ...base.layout, attributionLogo: false } };
-const cRsi = LW.createChart($('cRsi'), { ...sub, timeScale: { ...base.timeScale, visible: false } });
-const cMacd = LW.createChart($('cMacd'), sub);
+const cRsi = regChart(LW.createChart($('cRsi'), { ...sub, timeScale: { ...base.timeScale, visible: false } }));
+const cMacd = regChart(LW.createChart($('cMacd'), sub));
 
 /* ---------- perbesar / perkecil grafik ---------- */
 const chartsBox = document.querySelector('#v-saham .charts');
@@ -500,7 +524,7 @@ function setLive(on) {
 $('liveBtn').addEventListener('click', () => setLive(!state.live));
 document.addEventListener('visibilitychange', () => { if (!document.hidden && state.live) tick(); });
 
-window.GS = Object.assign(window.GS || {}, { setMax, state, api, open, setMarket, symMarket, chart: cMain, candle, reload: () => load(false), quotesFor, fmtNum, fmtVol, fmtPct, cls, esc, clock, store, ROUTES, hashSym,
+window.GS = Object.assign(window.GS || {}, { regChart, dropChart, chartTheme, TFS, setMax, state, api, open, setMarket, symMarket, chart: cMain, candle, reload: () => load(false), quotesFor, fmtNum, fmtVol, fmtPct, cls, esc, clock, store, ROUTES, hashSym,
   addWatch(s) { if (!state.watch.includes(s)) { state.watch.push(s); store.set('watch_' + state.market, state.watch); loadQuotes(); } } });
 document.documentElement.dataset.market = state.market;
 document.querySelectorAll('#mkt button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === state.market));

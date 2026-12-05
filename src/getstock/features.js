@@ -119,7 +119,7 @@ const chartOpts = {
 };
 
 /* ---------- router ---------- */
-const VIEWS = ['pasar', 'saham', 'screener', 'prediksi', 'bandingkan', 'portofolio'];
+const VIEWS = ['pasar', 'saham', 'multi', 'screener', 'prediksi', 'bandingkan', 'portofolio'];
 G.view = null;
 function show(v, fromOpen) {
   if (!VIEWS.includes(v)) v = 'pasar';
@@ -132,6 +132,7 @@ function show(v, fromOpen) {
   if (v === 'screener' && G.loadScreener) G.loadScreener();
   if (v === 'bandingkan') loadCmp();
   if (v === 'prediksi' && G.loadPrediksi) G.loadPrediksi();
+  if (v === 'multi' && G.loadMulti) G.loadMulti();
   if (v === 'portofolio') refreshPf();
   if (v === 'saham') {
     if (location.hash === '#saham') history.replaceState(null, '', '#' + encodeURIComponent(G.state.symbol));
@@ -207,7 +208,7 @@ async function loadPasar(force) {
 }
 function drawIhsg(d, q) {
   if (!ihsgChart) {
-    ihsgChart = LW.createChart($('cIhsg'), { ...chartOpts, timeScale: { ...chartOpts.timeScale, timeVisible: true, secondsVisible: false }, handleScroll: false, handleScale: false });
+    ihsgChart = G.regChart(LW.createChart($('cIhsg'), { ...chartOpts, timeScale: { ...chartOpts.timeScale, timeVisible: true, secondsVisible: false }, handleScroll: false, handleScale: false }));
     ihsgSeries = ihsgChart.addAreaSeries({ lineWidth: 2, priceLineVisible: false });
   }
   const prev = q && q.prevClose != null ? q.prevClose : d.previousClose;
@@ -243,7 +244,7 @@ async function loadCmp() {
   document.querySelectorAll('#cmpRanges button').forEach(b => b.setAttribute('aria-pressed', b.dataset.r === cmpRange));
   const label = s => s === '^JKSE' ? 'IHSG' : s === '^GSPC' ? 'S&P 500' : s === '^IXIC' ? 'Nasdaq' : short(s);
   $('cmpChips').innerHTML = cmpList.map((s, i) => `<span class="chip"><i style="background:${CMP_COLORS[i]}"></i>${esc(label(s))}<button type="button" data-rm="${esc(s)}" aria-label="Hapus ${esc(s)}">×</button></span>`).join('');
-  if (!cmpChart) cmpChart = LW.createChart($('cCmp'), { ...chartOpts, rightPriceScale: { borderColor: '#1b4236', mode: 0 } });
+  if (!cmpChart) cmpChart = G.regChart(LW.createChart($('cCmp'), { ...chartOpts, rightPriceScale: { borderColor: '#1b4236', mode: 0 } }));
   cmpSeries.forEach(s => cmpChart.removeSeries(s)); cmpSeries = [];
   if (!cmpList.length) { $('cmpTable').innerHTML = ''; return; }
   const items = await bulk(cmpList, cmpRange);

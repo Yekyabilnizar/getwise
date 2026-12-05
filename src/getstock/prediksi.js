@@ -71,14 +71,14 @@ function compute() {
 /* ---------- grafik ---------- */
 function ensureChart() {
   if (chart) return;
-  chart = LW.createChart($('cPred'), {
+  chart = G.regChart(LW.createChart($('cPred'), {
     layout: { background: { color: 'transparent' }, textColor: '#9DB8AF', fontFamily: '"Plus Jakarta Sans", system-ui, sans-serif', fontSize: 11, attributionLogo: false },
     grid: { vertLines: { color: 'rgba(157,184,175,.07)' }, horzLines: { color: 'rgba(157,184,175,.07)' } },
     rightPriceScale: { borderColor: '#1b4236' }, timeScale: { borderColor: '#1b4236', rightOffset: 4 }, autoSize: true, localization: { locale: 'id-ID' },
     handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
     handleScale: { mouseWheel: false, pinch: true, axisPressedMouseMove: true },
     crosshair: { mode: 0 },
-  });
+  }));
   const ln = (color, w, style, extra) => chart.addLineSeries({ color, lineWidth: w, lineStyle: style, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false, ...extra });
   series.candle = chart.addCandlestickSeries({ upColor: '#22c55e', downColor: '#ef4444', borderVisible: false, wickUpColor: '#22c55e', wickDownColor: '#ef4444', priceLineVisible: false });
   series.samples = Array.from({ length: 12 }, () => ln('rgba(167,139,250,.22)', 1, 0));
