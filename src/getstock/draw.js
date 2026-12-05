@@ -189,7 +189,7 @@ function drawShape(s, W, idx = -1) {
     handles(s).forEach(([k, p]) => {
       const x = tx(p.t), y = py(p.p); if (x == null || y == null) return;
       const big = hover && hover.i === idx && hover.part === k || edit && edit.part === k;
-      ctx.beginPath(); ctx.arc(x, y, big ? 7 : 5.5, 0, 7); ctx.fillStyle = '#06201a'; ctx.fill();
+      ctx.beginPath(); ctx.arc(x, y, big ? 7 : 5.5, 0, 7); ctx.fillStyle = document.documentElement.dataset.theme === 'light' ? '#fff' : '#06201a'; ctx.fill();
       ctx.lineWidth = 2; ctx.strokeStyle = c; ctx.stroke();
     });
   }
