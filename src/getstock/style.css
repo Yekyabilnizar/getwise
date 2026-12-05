@@ -259,6 +259,23 @@ select,.filters input,.row-form input,.calc input,.cmp-form input{border-radius:
 .cdot{display:block;width:16px;height:16px;border-radius:50%;box-shadow:0 0 0 2px rgba(255,255,255,.25)}
 .dcanvas{position:absolute;top:0;left:44px;pointer-events:none;z-index:2;touch-action:none}
 .main-pane.drawing .dcanvas{pointer-events:auto}
+.main-pane.hover-shape #cMain,.main-pane.hover-shape .dcanvas{cursor:move}
+.main-pane.hover-handle #cMain,.main-pane.hover-handle .dcanvas{cursor:grab}
+.main-pane.grabbing,.main-pane.grabbing *{cursor:grabbing!important}
+.dedit{position:absolute;z-index:5;display:flex;align-items:center;gap:2px;padding:4px;border-radius:12px;background:rgba(8,36,29,.96);border:1px solid var(--line2);box-shadow:0 8px 24px rgba(0,0,0,.45);transition:opacity .12s}
+.dedit[hidden]{display:none}
+.dedit.ghost{opacity:.25;pointer-events:none}
+.dedit button{flex:none;height:28px;min-width:28px;border:0;border-radius:8px;background:transparent;color:var(--mut);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:2px;padding:0 4px}
+.dedit button:hover{background:rgba(255,255,255,.08);color:#fff}
+.dedit button[aria-pressed=true]{background:var(--accS);color:var(--acc)}
+.dedit button.del:hover{background:rgba(239,68,68,.2);color:#fca5a5}
+.dedit button small{font-size:11px;font-weight:700}
+.dedit svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.dedit .sw{min-width:20px;width:20px;height:20px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1px rgba(0,0,0,.25);margin:0 2px}
+.dedit .sw:hover{background:var(--c);transform:scale(1.12)}
+.dedit .sw.on{box-shadow:0 0 0 2px #06201a,0 0 0 4px var(--c)}
+.dedit .sep{width:1px;height:20px;background:var(--line2);margin:0 4px}
+@media (max-width:560px){.dedit .sw{min-width:18px;width:18px;height:18px;margin:0 1px}.dedit button{min-width:26px}}
 .dtext{position:absolute;z-index:4;height:30px;width:200px;border-radius:8px;border:1px solid var(--acc);background:var(--panel2);color:#fff;padding:0 8px;font-size:14px}
 
 /* pasar */
