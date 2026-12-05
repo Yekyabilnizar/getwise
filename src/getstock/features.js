@@ -272,30 +272,31 @@ async function loadCmp() {
 $('cmpTable').addEventListener('click', e => { const tr = e.target.closest('tr[data-s]'); if (tr) G.open(tr.dataset.s); });
 
 /* ======================= PORTOFOLIO & ALERT ======================= */
-let pf = store.get('pf', []), alerts = store.get('alerts', []), pfQuotes = {};
+let pf = store.get('pf', []), alerts = store.get('alerts', []), pfQuotes = {}, pfAt = null, pfSeq = 0;
+const pfSym = v => { let s = normSym(v); if (s && G.state.market === 'id' && /^[A-Z]{4}$/.test(s)) s += '.JK'; return s; };
 const PF_COLORS = ['#E8A90C', '#22c55e', '#3b82f6', '#f472b6', '#a78bfa', '#14b8a6', '#f97316', '#eab308', '#64748b'];
 $('pfForm').addEventListener('submit', e => {
   e.preventDefault();
-  const s = normSym($('pfSym').value), lot = num($('pfLot').value), avg = num($('pfAvg').value);
+  const s = pfSym($('pfSym').value), lot = num($('pfLot').value), avg = num($('pfAvg').value);
   if (!s || !lot || lot <= 0 || avg == null || avg < 0) return;
   const ex = pf.find(h => h.s === s);
   if (ex) { // gabungkan: harga rata-rata tertimbang
     const tot = ex.lot + lot; ex.avg = (ex.avg * ex.lot + avg * lot) / tot; ex.lot = tot;
     toast(`${short(s)} digabung: ${tot} lot, rata-rata ${fmtNum(ex.avg, 'IDR')}.`);
   } else pf.push({ s, lot, avg });
-  store.set('pf', pf); e.target.reset(); refreshPf();
+  store.set('pf', pf); e.target.reset(); renderPf(); refreshPf();
 });
 $('pfTable').addEventListener('click', e => {
   const b = e.target.closest('[data-rm]');
-  if (b) { pf = pf.filter(h => h.s !== b.dataset.rm); store.set('pf', pf); renderPf(); return; }
+  if (b) { pf = pf.filter(h => h.s !== b.dataset.rm); store.set('pf', pf); renderPf(); refreshPf(); return; }
   const tr = e.target.closest('tr[data-s]'); if (tr && !e.target.closest('button')) G.open(tr.dataset.s);
 });
 $('alForm').addEventListener('submit', e => {
   e.preventDefault();
-  const s = normSym($('alSym').value), px = num($('alPx').value);
+  const s = pfSym($('alSym').value), px = num($('alPx').value);
   if (!s || px == null) return;
   alerts.push({ id: Date.now(), s, dir: $('alDir').value, px, on: true, hit: null });
-  store.set('alerts', alerts); e.target.reset(); refreshPf();
+  store.set('alerts', alerts); e.target.reset(); renderAlerts(); refreshPf();
 });
 $('alList').addEventListener('click', e => {
   const b = e.target.closest('[data-al]'); if (!b) return;
@@ -310,12 +311,27 @@ $('notifBtn').addEventListener('click', async () => {
 });
 G.alertFor = (s, price) => { $('alSym').value = short(s); $('alPx').value = price ? Math.round(price) : ''; location.hash = 'portofolio'; setTimeout(() => $('alPx').focus(), 50); };
 async function refreshPf() {
+  const id = ++pfSeq;
   const syms = [...new Set([...pf.map(h => h.s), ...alerts.filter(a => a.on || G.view === 'portofolio').map(a => a.s)])];
-  if (syms.length) { const qs = await G.quotesFor(syms); qs.forEach(q => { pfQuotes[q.symbol] = q; }); }
+  if (syms.length) {
+    const qs = await G.quotesFor(syms);
+    if (id !== pfSeq) return; // ada permintaan yang lebih baru
+    qs.forEach(q => { if (!q.error || !pfQuotes[q.symbol]) pfQuotes[q.symbol] = q; });
+    if (qs.length) pfAt = new Date();
+  }
   checkAlerts();
   if (G.view === 'portofolio') { renderPf(); renderAlerts(); }
 }
+/* sinkron dengan tab lain yang mengubah portofolio/alert */
+window.addEventListener('storage', e => {
+  if (e.key !== 'pf' && e.key !== 'alerts') return;
+  pf = store.get('pf', []); alerts = store.get('alerts', []);
+  if (G.view === 'portofolio') { renderPf(); renderAlerts(); } refreshPf();
+});
+let pfPrev = {};
 function renderPf() {
+  const stamp = $('pfAt');
+  if (stamp) stamp.textContent = pfAt ? 'Harga diperbarui ' + pfAt.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' · otomatis tiap 15 detik' : (pf.length ? 'Memuat harga…' : '');
   let tv = 0, tc = 0, td = 0;
   const rows = pf.map(h => {
     const q = pfQuotes[h.s] || {}, lotSize = h.s.endsWith('.JK') ? 100 : 100, sh = h.lot * lotSize;
@@ -333,11 +349,12 @@ function renderPf() {
   ].map(([k, v, c]) => `<div class="card kpi"><span class="muted small">${k}</span><b class="${c}">${v}</b></div>`).join('') : '';
   $('pfTable').innerHTML = pf.length ? `<thead><tr><th>Kode</th><th class="n">Lot</th><th class="n">Harga rata²</th><th class="n">Harga terakhir</th><th class="n">Nilai</th><th class="n">Untung/rugi</th><th class="n">Hari ini</th><th class="n">Porsi</th><th></th></tr></thead><tbody>${
     rows.map(r => `<tr data-s="${esc(r.h.s)}"><td><b>${esc(short(r.h.s))}</b><span class="nm">${esc(INFO[r.h.s]?.name || r.q.name || '')}</span></td>
-      <td class="n">${fmtNum(r.h.lot, '', 0)}</td><td class="n">${fmtNum(r.h.avg, r.cur)}</td><td class="n">${fmtNum(r.price, r.cur)}</td>
+      <td class="n">${fmtNum(r.h.lot, '', 0)}</td><td class="n">${fmtNum(r.h.avg, r.cur)}</td><td class="n${pfPrev[r.h.s] != null && r.price != null && r.price !== pfPrev[r.h.s] ? (r.price > pfPrev[r.h.s] ? ' flash-up' : ' flash-dn') : ''}">${fmtNum(r.price, r.cur)}</td>
       <td class="n">${fmtMoney(r.val, r.cur)}</td><td class="n ${cls(r.pl)}">${fmtMoney(r.pl, r.cur)}<span class="nm">${fmtPct(pct(r.val, r.cost))}</span></td>
       <td class="n ${cls(r.day)}">${fmtMoney(r.day, r.cur)}</td><td class="n">${tv && r.idr && r.val != null ? fmtNum(r.val / tv * 100, '', 1) + '%' : '—'}</td>
       <td><button type="button" class="xbtn" data-rm="${esc(r.h.s)}" aria-label="Hapus ${esc(r.h.s)}">×</button></td></tr>`).join('')}</tbody>`
     : '<tbody><tr><td class="muted">Belum ada kepemilikan. Tambahkan saham yang kamu punya lewat formulir di atas.</td></tr></tbody>';
+  pfPrev = Object.fromEntries(rows.map(r => [r.h.s, r.price]));
   const al = rows.filter(r => r.val && r.idr);
   $('pfAlloc').innerHTML = (tv ? `<div class="abar">${al.map((r, i) => `<i style="flex:${r.val};background:${PF_COLORS[i % PF_COLORS.length]}" title="${esc(short(r.h.s))}"></i>`).join('')}</div>
     <div class="alab">${al.map((r, i) => `<span><i style="background:${PF_COLORS[i % PF_COLORS.length]}"></i>${esc(short(r.h.s))} ${fmtNum(r.val / tv * 100, '', 1)}%</span>`).join('')}</div>` : '')

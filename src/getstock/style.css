@@ -460,3 +460,4 @@ html[data-theme=light] .dedit,html[data-theme=light] .wheel-hint{box-shadow:0 8p
 .add-cur{flex-basis:100%;text-align:left;border:1px dashed var(--line2);background:transparent;color:var(--acc);border-radius:9px;padding:7px 10px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
 .add-cur:hover{background:var(--accS)}
 @media (hover:none){.watch li{padding-right:34px}.watch .x{opacity:.75;top:50%;right:4px;transform:translateY(-50%);width:28px;height:28px;font-size:16px}}
+.pf-at{display:block;margin:-4px 0 10px}
