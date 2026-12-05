@@ -45,3 +45,13 @@ Ubah `RULES` di `finance.js` (mis. batas upah JP tiap Maret), jalankan `node tes
 - Di stock., halaman lain selain GetStock dialihkan ke wise.; `robots.txt` dan `sitemap.xml` stock. dibuat oleh Worker.
 - Variabel build: `SITE_BASE` (GetWise), `STOCK_BASE`, `COMPUT_BASE`. Footer semua halaman menautkan ketiga situs.
 - Deploy lewat GitHub Actions (`.github/workflows/deploy.yml`). Setelah workflow berjalan, putuskan sambungan Git di Cloudflare Workers Builds supaya tidak deploy dua kali.
+
+## Logo dan bilah keluarga GetComput
+- Logo tiap produk ada di `src/static/img/brand/` (`getcomput.svg`, `getwise.svg`, `getstock.svg`, plus PNG GetStock). Gaya seragam: ubin 64×64 sudut 15, warna khas tiap produk, aksen terang di kanan atas.
+- Bilah tipis "Keluarga GetComput" di atas header ada di `src/templates/base.html` (GetWise), `src/getstock/index.html`, dan `worker/saham.js`. CSS-nya `.gcfam` (ada salinan yang sama di repo comput).
+- GetStock memakai palet indigo sesuai logonya.
+
+## Halaman SEO per saham (stock.getcomput.com/saham/...)
+- `worker/saham.js` merender `/saham/` (daftar) dan `/saham/BBCA` (harga, kinerja, MA/RSI, fundamental, profil, saham sesektor) di server, dengan cache 15 menit.
+- Daftar saham diambil dari `UNI_ID`/`UNI_US` di `features.js`, lalu ditulis `build.py` ke `dist/getstock/symbols.json`. Sitemap stock. berisi semua halaman ini.
+- Kode di luar daftar tetap bisa dibuka (IDX, `.JK`), tetapi diberi `noindex`.

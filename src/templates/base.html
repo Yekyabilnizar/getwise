@@ -27,6 +27,7 @@
 {% endfor %}
 </head>
 <body>
+<div class="gcfam"><div class="gcfam-in"><span class="gcfam-k">{{ t.family_k }}</span><a href="{{ cfg.comput }}/"><img src="/static/img/brand/getcomput.svg" alt="">GetComput <small>{{ t.fam_comput }}</small></a><a href="{{ cfg.base }}/" class="on" aria-current="true"><img src="/static/img/brand/getwise.svg" alt="">GetWise <small>{{ t.fam_wise }}</small></a><a href="{{ cfg.stock }}/"><img src="/static/img/brand/getstock.svg" alt="">GetStock <small>{{ t.fam_stock }}</small></a></div></div>
 <header class="top"><div class="wrap">
   <a class="brand" href="{{ home_url }}"><img src="/static/img/logo.svg" alt="" width="34" height="34"><span>{{ cfg.name1 }}<b>{{ cfg.name2 }}</b></span></a>
   <nav class="nav" aria-label="{{ t.menu }}">{% for c in cats %}<a href="{{ home_url }}#{{ c.id }}"{% if page_cat == c.id %} class="on"{% endif %}>{{ c.short }}</a>{% endfor %}<a href="{{ purl.masukan }}"{% if page_cat == 'masukan' %} class="on"{% endif %}>{{ t.feedback }}</a><a href="{{ guides_url }}" class="pill{% if page_cat == 'panduan' %} on{% endif %}">📖 {{ t.guides }}</a></nav>

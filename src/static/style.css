@@ -321,3 +321,13 @@ main{padding:28px 0 40px}
 .stock-cta b{display:block;color:#fff;font-size:1.05rem}.stock-cta span{display:block;color:#BFD9D0;font-size:.88rem;margin-top:2px}
 .foot .stock-cta .btn{margin:0;white-space:nowrap}
 @media (max-width:640px){.stock-cta .btn{width:100%;text-align:center}}
+/* bilah keluarga GetComput (sama di getcomput.com, wise., stock.) */
+.gcfam{background:#0E1626;color:#B8C2D3;font:600 12px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;position:relative;z-index:60}
+.gcfam-in{max-width:1200px;margin:0 auto;padding:5px 16px;display:flex;align-items:center;gap:6px;overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+.gcfam-k{opacity:.65;letter-spacing:.08em;text-transform:uppercase;font-size:10.5px;margin-right:6px}
+.gcfam a{display:inline-flex;align-items:center;gap:6px;color:#DDE4EE;text-decoration:none;padding:4px 9px;border-radius:999px;transition:background .15s}
+.gcfam a:hover{background:rgba(255,255,255,.08)}
+.gcfam a.on{background:rgba(255,255,255,.13);color:#fff}
+.gcfam a small{font-weight:500;opacity:.65;font-size:11px}
+.gcfam img{width:16px;height:16px;border-radius:4px;display:block}
+@media (max-width:560px){.gcfam-k,.gcfam a small{display:none}}
