@@ -528,6 +528,8 @@ function setMarket(m, fromOpen) {
     if (window.GS && GS.onMarket) GS.onMarket(m);
   } else if (window.GS && GS.onMarket) GS.onMarket(m, true);
 }
+// watchlist berubah dari tab lain atau sinkronisasi akun (akun.js)
+window.addEventListener('storage', e => { if (e.key === 'watch_' + state.market) { state.watch = store.get(e.key, state.watch); renderWatch(); loadQuotes(); } });
 $('mkt').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) setMarket(b.dataset.m); });
 
 /* ---------- live refresh ---------- */

@@ -55,3 +55,12 @@ Ubah `RULES` di `finance.js` (mis. batas upah JP tiap Maret), jalankan `node tes
 - `worker/saham.js` merender `/saham/` (daftar) dan `/saham/BBCA` (harga, kinerja, MA/RSI, fundamental, profil, saham sesektor) di server, dengan cache 15 menit.
 - Daftar saham diambil dari `UNI_ID`/`UNI_US` di `features.js`, lalu ditulis `build.py` ke `dist/getstock/symbols.json`. Sitemap stock. berisi semua halaman ini.
 - Kode di luar daftar tetap bisa dibuka (IDX, `.JK`), tetapi diberi `noindex`.
+
+## Akun, sinkronisasi cloud, dan alert Telegram/email (GetStock)
+- Backend: `worker/akun.js` (`/api/akun/*`), database Cloudflare D1 (binding `DB`, nama `getstock`). Tabel dibuat otomatis saat pertama dipakai; database dibuat otomatis oleh `wrangler deploy` (auto-provisioning, perlu izin token **D1: Edit**).
+- Frontend: `src/getstock/akun.js` + `akun.css` (tombol Masuk di header, dialog akun, catatan di kartu Alert harga). Modul lain tetap memakai `GS.store`; `akun.js` membungkus `store.set` untuk mengunggah perubahan dan mengirim event `storage` saat data dari cloud masuk.
+- Yang tersinkron: `watch_id`, `watch_us`, `pf`, `alerts`, `screeners` (yang lebih baru menang; saat pertama masuk, data lokal digabung ke cloud).
+- Login: Telegram (kode + tombol Start di bot, tanpa /setdomain) atau email magic link (opsional, lewat Resend).
+- Cron Trigger `*/5 * * * *` (`runAlerts`): cek harga alert aktif selama jam bursa (IDX/AS; kripto/valas kapan saja), maks. 30 simbol & 15 notifikasi per putaran, lalu kirim ke Telegram/email. Alert yang tercapai dicatat di tabel `hits` supaya tidak terkirim dua kali; "Aktifkan lagi" memberi `armed` baru.
+- Pengaturan Worker: Secret `TG_BOT_TOKEN` (wajib untuk Telegram; webhook & menu bot dipasang otomatis), Secret `RESEND_API_KEY` dan Text `MAIL_FROM` (opsional, untuk email).
+- Perintah bot: `/alert` (daftar alert aktif), `/mati`, `/nyala`.

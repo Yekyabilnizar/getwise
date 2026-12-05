@@ -302,7 +302,7 @@ $('alList').addEventListener('click', e => {
   const b = e.target.closest('[data-al]'); if (!b) return;
   const id = +b.dataset.al;
   if (b.dataset.act === 'rm') alerts = alerts.filter(a => a.id !== id);
-  else { const a = alerts.find(x => x.id === id); if (a) { a.on = true; a.hit = null; } }
+  else { const a = alerts.find(x => x.id === id); if (a) { a.on = true; a.hit = null; a.armed = Date.now(); } } // armed: penanda aktivasi ulang untuk alert di server
   store.set('alerts', alerts); renderAlerts();
 });
 $('notifBtn').addEventListener('click', async () => {
@@ -377,6 +377,7 @@ function checkAlerts() {
       a.on = false; a.hit = Date.now(); changed = true;
       const msg = `${short(a.s)} ${a.dir === 'above' ? 'naik ke' : 'turun ke'} ${fmtNum(q.price, q.currency)} (target ${fmtNum(a.px, q.currency)})`;
       toast('🔔 Alert: ' + msg);
+      if (G.onAlertHit) G.onAlertHit(a, q.price); // akun.js: kirim juga ke Telegram/email
       try { if ('Notification' in window && Notification.permission === 'granted') new Notification('GetStock alert', { body: msg, icon: '/static/img/logo.svg' }); } catch {}
     }
   });

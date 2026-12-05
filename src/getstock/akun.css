@@ -1,0 +1,27 @@
+/* GetStock – tombol & dialog akun (akun.js) */
+.akun-btn{display:flex;align-items:center;gap:6px;height:36px;max-width:170px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--ink);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.akun-btn:hover{border-color:var(--acc)}
+.akun-lab{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.akun-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--upT)}.akun-dot.err{background:var(--dnT)}
+.akun-dlg{width:min(440px,calc(100vw - 32px));padding:22px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);box-shadow:0 24px 60px #0009}
+.akun-dlg::backdrop{background:#0008}
+.akun-dlg h2{margin:0 0 10px;font-size:19px;color:var(--strong)}
+.akun-x{position:absolute;right:10px;top:8px;margin:0}
+.akun-x button{border:0;background:none;color:var(--mut);font-size:22px;width:34px;height:34px;border-radius:8px;cursor:pointer}.akun-x button:hover{background:var(--chip)}
+.akun-why{margin:0 0 16px;padding:0;list-style:none;font-size:14px}.akun-why li{padding:4px 0}
+.akun-tg{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:44px;border:0;border-radius:10px;background:#229ED9;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.akun-tg:hover{background:#1c8cc2}.akun-tg:disabled{opacity:.6;cursor:wait}
+.akun-or{display:flex;align-items:center;gap:10px;margin:14px 0;color:var(--mut);font-size:12px}.akun-or::before,.akun-or::after{content:"";flex:1;border-top:1px solid var(--line)}
+.akun-em{display:flex;gap:6px;flex-wrap:wrap}
+.akun-em input{flex:1 1 180px;min-width:0;height:40px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
+.akun-wait{padding:14px;border:1px dashed var(--acc);border-radius:10px;margin-bottom:12px}.akun-wait p{margin:6px 0 10px}
+.akun-wait .btn-s,.akun-row a.btn-s{display:inline-flex;align-items:center;text-decoration:none;height:36px}
+.akun-rows{border-top:1px solid var(--line);margin:8px 0 12px}
+.akun-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.akun-row>div{display:flex;flex-direction:column;min-width:0}
+.akun-row .btn-s{height:36px}
+.akun-sw{display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer}
+.akun-acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.akun-del{margin-left:auto;color:var(--dnT)}
+.akun-alnote:empty{display:none}
+@media (max-width:640px){.akun-btn{padding:0 10px}.akun-lab{max-width:90px}}

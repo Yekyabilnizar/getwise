@@ -11,6 +11,7 @@
  */
 import { handleGetStock } from './getstock.js';
 import { stockIndex, stockPage, stockSitemap } from './saham.js';
+import { handleAkun, runAlerts } from './akun.js';
 
 const JENIS = {
   saran: 'Saran / ide fitur',
@@ -93,6 +94,7 @@ const moved = (to) => new Response(null, { status: 301, headers: { location: to,
 
 async function api(request, env, ctx, url) {
   if (url.pathname.startsWith('/api/getstock/')) return handleGetStock(request, url, ctx);
+  if (url.pathname.startsWith('/api/akun/')) return handleAkun(request, env, ctx, url);
   if (url.pathname === '/api/masukan') {
     try { return await handleMasukan(request, env); }
     catch (e) { console.log('error', e && e.stack); return json({ ok: false, error: 'Terjadi kesalahan. Silakan coba lagi.' }, 500); }
@@ -133,5 +135,9 @@ export default {
     // GetWise: halaman /getstock/ pindah ke subdomain sendiri (aset /getstock/*.js tetap disajikan)
     if (url.hostname === h.wise && (p === '/getstock' || p === '/getstock/' || p === '/getstock/index.html')) return moved(`https://${h.stock}/${url.search}`);
     return env.ASSETS.fetch(request);
+  },
+  // Cron Trigger (wrangler.jsonc): cek alert harga GetStock dan kirim ke Telegram/email
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(runAlerts(env).catch((e) => console.log('cron error', e && e.stack)));
   },
 };
