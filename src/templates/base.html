@@ -27,7 +27,6 @@
 {% endfor %}
 </head>
 <body>
-<div class="gcfam"><div class="gcfam-in"><span class="gcfam-k">{{ t.family_k }}</span><a href="{{ cfg.comput }}/"><img src="/static/img/brand/getcomput.svg" alt="">GetComput <small>{{ t.fam_comput }}</small></a><a href="{{ cfg.base }}/" class="on" aria-current="true"><img src="/static/img/brand/getwise.svg" alt="">GetWise <small>{{ t.fam_wise }}</small></a><a href="{{ cfg.stock }}/"><img src="/static/img/brand/getstock.svg" alt="">GetStock <small>{{ t.fam_stock }}</small></a></div></div>
 <header class="top"><div class="wrap">
   <a class="brand" href="{{ home_url }}"><img src="/static/img/logo.svg" alt="" width="34" height="34"><span>{{ cfg.name1 }}<b>{{ cfg.name2 }}</b></span></a>
   <nav class="nav" aria-label="{{ t.menu }}">{% for c in cats %}<a href="{{ home_url }}#{{ c.id }}"{% if page_cat == c.id %} class="on"{% endif %}>{{ c.short }}</a>{% endfor %}<a href="{{ purl.masukan }}"{% if page_cat == 'masukan' %} class="on"{% endif %}>{{ t.feedback }}</a><a href="{{ guides_url }}" class="pill{% if page_cat == 'panduan' %} on{% endif %}">📖 {{ t.guides }}</a></nav>
@@ -44,9 +43,9 @@
     <div><h4>{{ t.foot_site }}</h4><a href="{{ purl.tentang }}">{{ t.about_us }}</a><a href="{{ purl.kontak }}">{{ t.contact }}</a><a href="{{ purl.masukan }}">{{ t.send_feedback }}</a><a href="{{ purl.privasi }}">{{ t.privacy|safe }}</a><a href="{{ purl.syarat }}">{{ t.terms|safe }}</a></div>
   </div>
   <div class="stock-cta"><div><b>📈 {{ t.stock_h }}</b><span>{{ t.stock_p }}</span></div><a class="btn gold" href="{{ cfg.stock }}/">{{ t.stock_b }}</a></div>
-  <p class="fnote fam">{{ t.family }} <a href="{{ cfg.comput }}/">GetComput</a> · <a href="{{ cfg.base }}/">GetWise</a> · <a href="{{ cfg.stock }}/">GetStock</a></p>
   <p class="fnote">{{ t.foot_note }} {{ rules_updated }}. © 2026 {{ cfg.name1 }}{{ cfg.name2 }}.</p>
 </div></footer>
+<div class="gcfam"><div class="gcfam-in"><span class="gcfam-k">{{ t.family_k }}</span><a href="{{ cfg.comput }}/"><img src="/static/img/brand/getcomput.svg" alt="">GetComput <small>{{ t.fam_comput }}</small></a><a href="{{ cfg.base }}/" class="on" aria-current="true"><img src="/static/img/brand/getwise.svg" alt="">GetWise <small>{{ t.fam_wise }}</small></a><a href="{{ cfg.stock }}/"><img src="/static/img/brand/getstock.svg" alt="">GetStock <small>{{ t.fam_stock }}</small></a></div></div>
 <button class="totop" id="totop" aria-label="{{ t.totop }}">↑</button>
 <script>window.SEARCH={{ search|safe }};</script>
 <script src="/static/js/finance.js?v={{ v }}"></script>

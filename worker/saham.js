@@ -66,7 +66,7 @@ h1{font-size:clamp(1.5rem,3.6vw,2.1rem);line-height:1.2;margin:4px 0 6px}h2{font
 .spark{width:100%;height:120px;display:block}
 /* bilah keluarga GetComput (sama di getcomput.com, wise., stock.) */
 .gcfam{background:#0E1626;color:#B8C2D3;font:600 12px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;position:relative;z-index:60}
-.gcfam-in{max-width:1200px;margin:0 auto;padding:5px 16px;display:flex;align-items:center;gap:6px;overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+.gcfam-in{max-width:1200px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;justify-content:center;gap:6px;overflow-x:auto;white-space:nowrap;scrollbar-width:none}
 .gcfam-k{opacity:.65;letter-spacing:.08em;text-transform:uppercase;font-size:10.5px;margin-right:6px}
 .gcfam a{display:inline-flex;align-items:center;gap:6px;color:#DDE4EE;text-decoration:none;padding:4px 9px;border-radius:999px;transition:background .15s}
 .gcfam a:hover{background:rgba(255,255,255,.08)}
@@ -87,12 +87,12 @@ function shell({ h, title, desc, path, body, jsonld = [], noindex = false }) {
 <meta property="og:type" content="website"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${canon}"><meta property="og:locale" content="id_ID">
 <meta name="theme-color" content="#1B1748"><link rel="icon" type="image/svg+xml" href="/static/img/brand/getstock.svg"><link rel="apple-touch-icon" href="/static/img/brand/getstock-180.png">
 <style>${CSS}</style>${jsonld.map((j) => `<script type="application/ld+json">${JSON.stringify(j).replace(/</g, '\\u003c')}</script>`).join('')}
-</head><body>${famBar(h)}
+</head><body>
 <header class="top"><div class="wrap"><a class="brand" href="/"><img src="/static/img/brand/getstock.svg" alt="" width="30" height="30"><span>Get<b>Stock</b></span></a>
 <nav><a href="/#pasar">Pasar</a><a href="/saham/">Daftar saham</a><a href="/#screener">Screener</a></nav></div></header>
 <main class="wrap">${body}
 <p class="note">Data dari Yahoo Finance; harga saham IDX biasanya tertunda sekitar 10 menit. Halaman ini hanya informasi, bukan ajakan membeli atau menjual saham. Keputusan investasi sepenuhnya tanggung jawab Anda. · <a href="https://${h.wise}/">GetWise</a> · <a href="https://${h.comput}/">GetComput</a></p>
-</main></body></html>`;
+</main>${famBar(h)}</body></html>`;
 }
 
 const html = (s, status = 200, maxAge = 300) => new Response(s, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': `public, max-age=${maxAge}` } });
