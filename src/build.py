@@ -120,6 +120,7 @@ def main():
         shutil.rmtree(DIST)
     shutil.copytree(ROOT / "static", DIST / "static")
     shutil.copy(ROOT / "static/img/favicon.ico", DIST / "favicon.ico")
+    shutil.copytree(ROOT / "getstock", DIST / "getstock")   # dashboard saham GetStock (data lewat worker/getstock.js)
     v = str(int(time.time()))
     name = CONFIG["name1"] + CONFIG["name2"]
     urls = []
@@ -203,6 +204,7 @@ def main():
                                                      jsonld=[], h1=t["nf_h1"], title=f"{t['nf_h1']} – {name}", description=t["nf_h1"], body=t["nf_body"])
         (DIST / PREFIX[lang].strip("/") / "404.html").write_text(html, encoding="utf-8")
 
+    urls.append("/getstock/")
     today = time.strftime("%Y-%m-%d")
     sm = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
     sm += [f"<url><loc>{CONFIG['base']}{u}</loc><lastmod>{today}</lastmod></url>" for u in urls]

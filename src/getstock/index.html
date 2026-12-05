@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GetStock – Analisis Saham IDX &amp; Global</title>
+<meta name="description" content="Grafik harga saham IDX dan global dengan MA, RSI, MACD, Bollinger, dan ringkasan teknikal. Data Yahoo Finance, diperbarui otomatis.">
+<meta name="theme-color" content="#0B2E26">
+<link rel="icon" type="image/svg+xml" href="/static/img/logo.svg">
+<link rel="stylesheet" href="/getstock/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/" title="Kembali ke GetWise"><img src="/static/img/logo.svg" alt="" width="30" height="30"><span>Get<b>Stock</b></span><em>oleh GetWise</em></a>
+  <form class="search" id="searchForm" autocomplete="off">
+    <input id="q" type="search" placeholder="Cari saham: BBCA, Telkom, AAPL…" aria-label="Cari saham">
+    <ul id="sugg" class="sugg" hidden></ul>
+  </form>
+  <div class="live">
+    <button id="liveBtn" class="live-btn on" type="button" aria-pressed="true"><span class="dot"></span><span id="liveTxt">Live · 15 dtk</span></button>
+    <span id="updated" class="muted">Memuat…</span>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="side">
+    <div class="side-head">
+      <h2>Watchlist</h2>
+      <button id="addBtn" class="ghost" type="button" title="Tambah saham yang sedang dibuka">+ Tambah</button>
+    </div>
+    <ul id="watch" class="watch"></ul>
+    <p class="note"><a href="/">← Kembali ke GetWise</a><br>Data dari Yahoo Finance. Harga IDX biasanya tertunda sekitar 10 menit, saham AS sekitar real-time (harga NASDAQ/BATS).</p>
+  </aside>
+
+  <main class="main">
+    <section class="quote">
+      <div>
+        <div class="sym" id="sym">—</div>
+        <h1 id="name">Memuat data…</h1>
+        <div class="meta" id="meta"></div>
+      </div>
+      <div class="px">
+        <div class="price" id="price">—</div>
+        <div class="chg" id="chg"></div>
+      </div>
+    </section>
+
+    <div class="toolbar">
+      <div class="seg" id="ranges" role="group" aria-label="Rentang waktu"></div>
+      <div class="seg" id="inds" role="group" aria-label="Indikator"></div>
+    </div>
+
+    <section class="charts">
+      <div class="pane main-pane"><div id="cMain" class="chart"></div><div class="legend" id="legMain"></div></div>
+      <div class="pane"><div id="cRsi" class="chart sm"></div><div class="legend" id="legRsi">RSI 14</div></div>
+      <div class="pane"><div id="cMacd" class="chart sm"></div><div class="legend" id="legMacd">MACD 12,26,9</div></div>
+    </section>
+    <p id="err" class="err" hidden></p>
+
+    <section class="grid2">
+      <div class="card">
+        <h2>Ringkasan teknikal</h2>
+        <div id="verdict" class="verdict"></div>
+        <ul id="signals" class="signals"></ul>
+        <p class="muted small">Dihitung dari data harian 2 tahun terakhir. Ini alat bantu analisis, bukan rekomendasi beli atau jual.</p>
+      </div>
+      <div class="card">
+        <h2>Statistik</h2>
+        <table class="stats" id="stats"></table>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script src="/getstock/lwc.js"></script>
+<script src="/getstock/indicators.js"></script>
+<script src="/getstock/app.js"></script>
+</body>
+</html>

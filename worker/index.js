@@ -6,7 +6,11 @@
  * Pengaturan (Cloudflare → Worker getwise → Settings → Variables and secrets, bagian Runtime):
  *   GITHUB_TOKEN   (Secret)  fine-grained token, akses Issues: Read and write, hanya ke repo masukan
  *   FEEDBACK_REPO  (Text)    contoh: Yekyabilnizar/getwise-masukan   (sudah diisi di wrangler.jsonc)
+ *
+ * GET /api/getstock/*  ->  data saham untuk halaman /getstock/ (lihat worker/getstock.js).
  */
+import { handleGetStock } from './getstock.js';
+
 const JENIS = {
   saran: 'Saran / ide fitur',
   kesalahan: 'Laporan kesalahan hitung',
@@ -83,8 +87,9 @@ async function handleMasukan(request, env) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    if (url.pathname.startsWith('/api/getstock/')) return handleGetStock(request, url, ctx);
     if (url.pathname === '/api/masukan') {
       try { return await handleMasukan(request, env); }
       catch (e) { console.log('error', e && e.stack); return json({ ok: false, error: 'Terjadi kesalahan. Silakan coba lagi.' }, 500); }

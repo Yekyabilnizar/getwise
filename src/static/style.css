@@ -315,3 +315,9 @@ main{padding:28px 0 40px}
 .lang a:hover{color:#fff}.lang a.on{background:#fff;color:#0B2E26}
 .top .wrap{gap:14px}
 @media (max-width:640px){.top .wrap{flex-wrap:wrap}.lang{margin-left:auto}.nav{order:3}}
+
+/* tombol GetStock di bagian paling bawah footer */
+.stock-cta{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;margin-top:26px;padding:18px 22px;border:1px solid rgba(232,169,12,.35);border-radius:14px;background:rgba(255,255,255,.04)}
+.stock-cta b{display:block;color:#fff;font-size:1.05rem}.stock-cta span{display:block;color:#BFD9D0;font-size:.88rem;margin-top:2px}
+.foot .stock-cta .btn{margin:0;white-space:nowrap}
+@media (max-width:640px){.stock-cta .btn{width:100%;text-align:center}}
