@@ -30,5 +30,7 @@ Ubah `RULES` di `finance.js` (mis. batas upah JP tiap Maret), jalankan `node tes
 - Menu GetStock: Pasar (IHSG, top gainers/losers, paling aktif, peta sektor, pasar global), Grafik & analisis (teknikal, fundamental, Insight GetWise, support/resistance, kalkulator lot, simulasi), Screener, Bandingkan, Portofolio & alert. Daftar saham IDX ada di `UNI` pada `src/getstock/features.js`.
 - Pilihan pasar Indonesia/Amerika di header: watchlist, Pasar, Screener, dan Bandingkan mengikuti pasar yang dipilih (daftar saham AS di `UNI_US`).
 - Time frame 1m, 5m, 15m, 30m, 1j, 4j (gabungan candle 1 jam), harian, mingguan, bulanan.
-- Alat gambar grafik (`src/getstock/draw.js`): garis tren, garis diperpanjang, horizontal, vertikal, kotak, Fibonacci, teks, ukur, penghapus, magnet, undo. Disimpan per saham di localStorage.
+- Alat gambar grafik (`src/getstock/draw.js`): garis tren, garis diperpanjang, horizontal, vertikal, kotak, Fibonacci, teks, ukur, penghapus, magnet, undo. Klik gambar untuk memilih, tarik titik ujung/badan untuk mengedit, panel kecil untuk warna/tebal/hapus. Disimpan per saham di localStorage.
+- Pita info berjalan (`src/getstock/ticker.js`) mengikuti pasar Indonesia/AS. Roda mouse menggulir halaman; zoom roda hanya aktif setelah tombol Perbesar.
+- Cloudflare Workers Builds: Deploy command produksi harus `npx wrangler deploy` (bukan `versions upload`, yang tidak menayangkan versi baru).
 - Endpoint tambahan: `/api/getstock/bulk` (maks. 10 simbol, data harian untuk screener/bandingkan) dan `/api/getstock/profile` (fundamental, cache 6 jam). Semua endpoint multi-simbol dibatasi 10 simbol agar tetap di bawah batas 50 subrequest Workers gratis.
