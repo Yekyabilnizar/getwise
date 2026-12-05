@@ -21,7 +21,7 @@ async function load(force) {
   if (!force && c && Date.now() - c.t < 6 * 3600e3) { st.data[m] = c.items; render(); return; }
   if (st.loading === m) return; st.loading = m;
   const uni = G.mk().uni, parts = [];
-  for (let i = 0; i < uni.length; i += 5) parts.push(uni.slice(i, i + 5));
+  for (let i = 0; i < uni.length; i += 4) parts.push(uni.slice(i, i + 4));
   let done = 0; $('kdInfo').textContent = `Mengambil data 0/${uni.length} saham…`;
   const res = await G.pool(parts.map(p => async () => {
     const r = await api(`/api/getstock/events?symbols=${encodeURIComponent(p.join(','))}`).catch(() => ({ items: [] }));

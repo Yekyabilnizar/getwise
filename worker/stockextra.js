@@ -4,7 +4,7 @@
  */
 import { chart, profile, yahoo, err, SYM, UA } from './getstock.js';
 
-const EV_MAX = 5; // tiap simbol memakai ±8 subrequest saat cache kosong; batas Workers gratis 50
+const EV_MAX = 4; // tiap simbol memakai ±10 subrequest saat cache kosong; batas Workers gratis 50
 const cacheOf = () => (typeof caches !== 'undefined' ? caches.default : null);
 async function cached(keyUrl, ttl, ctx, make) {
   const cache = cacheOf(), key = new Request(keyUrl);

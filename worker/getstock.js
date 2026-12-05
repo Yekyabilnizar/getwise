@@ -25,27 +25,42 @@ export const SYM = /^[A-Za-z0-9.^=\-]{1,20}$/;
 
 export const err = (message, status) => Object.assign(new Error(message), { status });
 
+const YF_HOSTS = [YF, 'https://query2.finance.yahoo.com'];
+const STALE_TTL = 3 * 86400; // salinan cadangan bila Yahoo sedang menolak
+
 export async function yahoo(path, ctx, ttl = TTL) {
   const url = YF + path;
   const cache = typeof caches !== 'undefined' ? caches.default : null;
   const key = new Request(url);
+  const staleKey = new Request(url + (url.includes('?') ? '&' : '?') + '__cadangan=1');
+  const keepStale = path.startsWith('/v8/finance/chart/') && ttl < 3600; // data yang sudah di-cache lama tidak perlu cadangan
   if (cache) {
     const hit = await cache.match(key);
     if (hit) return hit.json();
   }
-  // Yahoo kadang menolak sesaat (429 terlalu banyak permintaan / 5xx / koneksi putus): coba sekali lagi
-  let r;
-  for (let attempt = 0; ; attempt++) {
-    try { r = await fetch(url, { headers: { 'user-agent': UA, accept: 'application/json' } }); } catch (e) { if (attempt) throw err('Yahoo tidak bisa dihubungi', 502); }
-    if (r && (r.ok || r.status === 404 || r.status === 400)) break;
-    if (attempt) break;
-    await new Promise(res => setTimeout(res, 350 + Math.random() * 400));
+  // Yahoo kadang menolak (429 terlalu banyak permintaan / 5xx / koneksi putus):
+  // coba lagi lewat server Yahoo kedua, lalu pakai salinan terakhir yang berhasil
+  let r = null, why = 'Yahoo tidak bisa dihubungi';
+  for (let attempt = 0; attempt < YF_HOSTS.length; attempt++) {
+    if (attempt) await new Promise(res => setTimeout(res, 250 + Math.random() * 300));
+    try { r = await fetch(YF_HOSTS[attempt] + path, { headers: { 'user-agent': UA, accept: 'application/json' } }); } catch (e) { r = null; continue; }
+    if (r.ok || r.status === 404 || r.status === 400) break;
+    why = r.status === 429 ? 'Yahoo sedang membatasi permintaan, coba lagi sebentar' : `Yahoo ${r.status}`;
   }
-  if (!r.ok) throw err(r.status === 429 ? 'Yahoo sedang membatasi permintaan, coba lagi sebentar' : `Yahoo ${r.status}`, r.status === 404 ? 404 : 502);
+  if (!r || !r.ok) {
+    if (r && (r.status === 404 || r.status === 400)) {
+      // chart Yahoo mengembalikan 404/400 berisi pesan JSON untuk simbol yang tidak ada
+      const t = await r.text().catch(() => '');
+      try { return JSON.parse(t); } catch { throw err('Data tidak ditemukan', 404); }
+    }
+    if (cache && keepStale) { const old = await cache.match(staleKey); if (old) return old.json(); }
+    throw err(why, 502);
+  }
   const text = await r.text();
   if (cache) {
-    const res = new Response(text, { headers: { 'content-type': 'application/json', 'cache-control': `public, max-age=${ttl}` } });
-    const p = cache.put(key, res);
+    const ps = [cache.put(key, new Response(text, { headers: { 'content-type': 'application/json', 'cache-control': `public, max-age=${ttl}` } }))];
+    if (keepStale) ps.push(cache.put(staleKey, new Response(text, { headers: { 'content-type': 'application/json', 'cache-control': `public, max-age=${STALE_TTL}` } })));
+    const p = Promise.all(ps);
     ctx && ctx.waitUntil ? ctx.waitUntil(p) : await p;
   }
   return JSON.parse(text);
