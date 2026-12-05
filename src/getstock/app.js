@@ -367,13 +367,19 @@ async function load(keepView = false) {
     const a = analyze(daily, daily.price);
     stats(daily, daily, a, h);
     if (window.GS && GS.onStock) GS.onStock(daily, view, keepView);
-    $('updated').textContent = 'Diperbarui ' + clock(Date.now());
+    $('updated').textContent = 'Diperbarui ' + clock(Date.now()); $('updated').title = '';
+    state.failN = 0;
     markWatch();
   } catch (e) {
     if (seq !== state.loadSeq) return;
     $('err').hidden = false;
     $('err').textContent = `Gagal memuat ${sym}: ${e.message}. Periksa simbol (saham IDX memakai akhiran .JK, mis. BBCA.JK).`;
-    $('updated').textContent = 'Gagal memuat';
+    // gangguan sesaat (mis. Yahoo membatasi permintaan): coba lagi otomatis beberapa kali sebelum menyerah
+    state.failN = (state.failN || 0) + 1;
+    if (state.failN <= 3 && !/tidak ditemukan|tidak valid/i.test(e.message)) {
+      $('updated').textContent = 'Menyambung ulang…'; $('updated').title = e.message;
+      clearTimeout(state.retryT); state.retryT = setTimeout(() => { if (seq === state.loadSeq) load(true); }, 2500 * state.failN);
+    } else { if (/tidak ditemukan|tidak valid/i.test(e.message)) state.failN = 0; $('updated').textContent = 'Gagal memuat'; $('updated').title = `${sym}: ${e.message}`; }
   }
 }
 
@@ -535,7 +541,7 @@ $('mkt').addEventListener('click', e => { const b = e.target.closest('[data-m]')
 /* ---------- live refresh ---------- */
 function tick() {
   if (document.hidden) return;
-  if (!window.GS || GS.view === 'saham') load(true);
+  if (!window.GS || GS.view === 'saham' || state.failN) load(true);
   loadQuotes();
   if (window.GS && GS.tick) GS.tick();
 }
