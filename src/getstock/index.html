@@ -32,6 +32,7 @@
   <a href="#pasar" data-v="pasar">Pasar</a>
   <a href="#saham" data-v="saham" id="tabSaham">Grafik &amp; analisis</a>
   <a href="#screener" data-v="screener">Screener</a>
+  <a href="#prediksi" data-v="prediksi">Prediksi</a>
   <a href="#bandingkan" data-v="bandingkan">Bandingkan</a>
   <a href="#portofolio" data-v="portofolio">Portofolio &amp; alert</a>
 </nav>
@@ -109,6 +110,28 @@
     </div>
     <div class="scroll card flush"><table class="tbl" id="scTable"></table></div>
     <p class="muted small">Screener membantu menyaring ide, bukan rekomendasi beli/jual. Data fundamental bisa kosong atau tertunda untuk sebagian saham.</p>
+  </div>
+
+  <!-- ============ PREDIKSI ============ -->
+  <div class="view" id="v-prediksi" hidden>
+    <div class="vhead"><div><h1>Prediksi harga</h1><p class="muted">Bandingkan beberapa metode prediksi, dari statistik deret waktu sampai analisis teknikal, lengkap dengan rentang ketidakpastian dan uji akurasi di masa lalu.</p></div></div>
+    <div class="pd-ctl">
+      <form id="pdForm" class="cmp-form"><input id="pdSym" list="uniList" placeholder="Kode saham, mis. BBCA" aria-label="Kode saham"><button class="btn-s" type="submit">Analisis</button></form>
+      <div class="seg" id="pdH" role="group" aria-label="Jangka waktu prediksi"></div>
+      <label class="pd-m">Metode<select id="pdMethod"></select></label>
+    </div>
+    <div class="card flush pd-chart">
+      <div class="pd-ch-head"><b id="pdTitle">Memuat…</b><span class="muted small" id="pdInfo"></span></div>
+      <div id="cPred" class="chart"></div>
+      <div class="pd-legend small"><span><i class="lg-mid"></i>Prediksi (tengah)</span><span><i class="lg-50"></i>Rentang 50%</span><span><i class="lg-90"></i>Rentang 90%</span></div>
+    </div>
+    <div class="card" id="pdOut"></div>
+    <div class="card">
+      <h2>Perbandingan metode &amp; uji akurasi</h2>
+      <div class="scroll"><table class="tbl pd-bt" id="pdBt"></table></div>
+      <p class="muted small" id="pdBtNote"></p>
+    </div>
+    <div class="pd-warn"><b>Penting:</b> prediksi ini dihitung otomatis dari pola harga masa lalu dan <b>bukan saran investasi</b>. Harga saham dipengaruhi berita, laporan keuangan, dan sentimen yang tidak bisa ditangkap model. Gunakan sebagai salah satu bahan pertimbangan, perhatikan rentang ketidakpastiannya, dan selalu kelola risiko.</div>
   </div>
 
   <!-- ============ BANDINGKAN ============ -->
@@ -252,6 +275,8 @@
 <script src="/getstock/app.js"></script>
 <script src="/getstock/features.js"></script>
 <script src="/getstock/screener.js"></script>
+<script src="/getstock/forecast.js"></script>
+<script src="/getstock/prediksi.js"></script>
 <script src="/getstock/draw.js"></script>
 <script src="/getstock/ticker.js"></script>
 </body>
