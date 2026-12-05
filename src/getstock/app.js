@@ -356,12 +356,19 @@ async function load(keepView = false) {
   const seq = ++state.loadSeq;
   const sym = state.symbol, tf = TFS.find(x => x.k === state.tf) || TFS[6];
   try {
+    // data harian (analisis) dan data time frame (grafik) diambil bersamaan; kalau salah satu gagal, pakai yang lain
     const dailyP = api(`${API}/chart?symbol=${encodeURIComponent(sym)}&range=2y&interval=1d`);
-    const viewP = api(`${API}/chart?symbol=${encodeURIComponent(sym)}&range=${tf.range}&interval=${tf.interval}`);
-    const [daily, view] = await Promise.all([dailyP, viewP]);
+    const viewP = tf.interval === '1d' && tf.range === '2y' ? dailyP : api(`${API}/chart?symbol=${encodeURIComponent(sym)}&range=${tf.range}&interval=${tf.interval}`);
+    const [dr, vr] = await Promise.allSettled([dailyP, viewP]);
     if (seq !== state.loadSeq) return;
+    if (dr.status === 'rejected' && vr.status === 'rejected') throw dr.reason;
+    let daily = dr.status === 'fulfilled' ? dr.value : null, view = vr.status === 'fulfilled' ? vr.value : null;
+    if (!view) { view = daily; state.tfFallback = tf.k; } else state.tfFallback = null;
+    if (!daily) daily = state.daily && state.daily.symbol === view.symbol ? state.daily : view;
+    if (!daily.candles || !daily.candles.length) throw new Error('Data harga kosong');
     state.daily = daily;
-    $('err').hidden = true;
+    $('err').hidden = !state.tfFallback;
+    if (state.tfFallback) $('err').textContent = `Data time frame ${(TFS.find(t => t.k === state.tfFallback) || {}).title || state.tfFallback} belum bisa diambil, sementara menampilkan grafik harian. Akan dicoba lagi otomatis.`;
     draw(view, keepView);
     const h = header({ ...daily, price: view.price ?? daily.price, marketTime: view.marketTime ?? daily.marketTime });
     const a = analyze(daily, daily.price);
@@ -376,10 +383,13 @@ async function load(keepView = false) {
     $('err').textContent = `Gagal memuat ${sym}: ${e.message}. Periksa simbol (saham IDX memakai akhiran .JK, mis. BBCA.JK).`;
     // gangguan sesaat (mis. Yahoo membatasi permintaan): coba lagi otomatis beberapa kali sebelum menyerah
     state.failN = (state.failN || 0) + 1;
-    if (state.failN <= 3 && !/tidak ditemukan|tidak valid/i.test(e.message)) {
+    if (state.failN <= 3 && !/tidak ditemukan|tidak valid|no data|not found|delisted/i.test(e.message)) {
       $('updated').textContent = 'Menyambung ulang…'; $('updated').title = e.message;
       clearTimeout(state.retryT); state.retryT = setTimeout(() => { if (seq === state.loadSeq) load(true); }, 2500 * state.failN);
-    } else { if (/tidak ditemukan|tidak valid/i.test(e.message)) state.failN = 0; $('updated').textContent = 'Gagal memuat'; $('updated').title = `${sym}: ${e.message}`; }
+    } else if (/tidak ditemukan|tidak valid|kosong|no data|not found|delisted/i.test(e.message) && sym !== DEFAULT_SYM[state.market] && !(window.GS && GS.view === 'saham')) {
+      // simbol tersimpan rusak/tidak ada: kembali ke saham bawaan tanpa mengganggu halaman lain
+      state.failN = 0; store.set('sym_' + state.market, DEFAULT_SYM[state.market]); open(DEFAULT_SYM[state.market], true);
+    } else { if (/tidak ditemukan|tidak valid|no data|not found|delisted/i.test(e.message)) state.failN = 0; $('updated').textContent = 'Gagal memuat'; $('updated').title = `${sym}: ${e.message}`; }
   }
 }
 
@@ -541,7 +551,7 @@ $('mkt').addEventListener('click', e => { const b = e.target.closest('[data-m]')
 /* ---------- live refresh ---------- */
 function tick() {
   if (document.hidden) return;
-  if (!window.GS || GS.view === 'saham' || state.failN) load(true);
+  if (!window.GS || GS.view === 'saham' || state.failN || state.tfFallback) load(true);
   loadQuotes();
   if (window.GS && GS.tick) GS.tick();
 }
