@@ -22,3 +22,8 @@ Alternatif tanpa Git: jalankan build di komputer, lalu Cloudflare Pages → "Upl
 
 ## Memperbarui aturan
 Ubah `RULES` di `finance.js` (mis. batas upah JP tiap Maret), jalankan `node tests/test.js`, ubah `RULES_UPDATED` di `build.py`, lalu build ulang.
+
+## GetStock (analisis saham)
+- Halaman `/getstock/` berasal dari `src/getstock/` (disalin apa adanya oleh `build.py`). Tombol menuju halaman ini ada di bagian paling bawah footer semua halaman.
+- Data saham diambil oleh Worker di `worker/getstock.js` (`/api/getstock/chart`, `/quote`, `/search`) dari Yahoo Finance dan di-cache 10 detik. Halaman memperbarui data otomatis tiap 15 detik.
+- Harga IDX dari Yahoo Finance tertunda sekitar 10 menit; saham AS mendekati real-time.
