@@ -3,18 +3,31 @@ const $ = id => document.getElementById(id);
 const LW = window.LightweightCharts;
 const REFRESH_MS = 15000;
 const API = '/api/getstock';
-const DEFAULT_WATCH = ['^JKSE', 'BBCA.JK', 'BBRI.JK', 'BMRI.JK', 'TLKM.JK', 'ASII.JK', 'GOTO.JK', 'ADRO.JK', 'AAPL', 'NVDA', 'MSFT', '^GSPC'];
-const RANGES = [
-  { k: '1H', title: '1 hari (5 menit)', range: '1d', interval: '5m', intra: true },
-  { k: '5H', title: '5 hari (15 menit)', range: '5d', interval: '15m', intra: true },
-  { k: '1B', title: '1 bulan', days: 30 },
-  { k: '3B', title: '3 bulan', days: 91 },
-  { k: '6B', title: '6 bulan', days: 182 },
-  { k: 'YTD', title: 'Sejak awal tahun', ytd: true },
-  { k: '1T', title: '1 tahun', days: 365 },
-  { k: '2T', title: '2 tahun', days: 730 },
-  { k: '5T', title: '5 tahun (mingguan)', range: '5y', interval: '1wk', weekly: true },
+const DEFAULT_WATCH = {
+  id: ['^JKSE', 'BBCA.JK', 'BBRI.JK', 'BMRI.JK', 'TLKM.JK', 'ASII.JK', 'GOTO.JK', 'ADRO.JK', 'ANTM.JK', 'UNVR.JK'],
+  us: ['^GSPC', '^IXIC', 'AAPL', 'NVDA', 'MSFT', 'GOOGL', 'AMZN', 'META', 'TSLA', 'JPM'],
+};
+const DEFAULT_SYM = { id: 'BBCA.JK', us: 'AAPL' };
+// Interval candle. Batas Yahoo: 1m maks. 7 hari, 2m–30m maks. 60 hari, 60m maks. 730 hari.
+const TFS = [
+  { k: '1m', label: '1m', title: '1 menit (5 hari terakhir)', interval: '1m', range: '5d', intra: true },
+  { k: '5m', label: '5m', title: '5 menit (1 bulan terakhir)', interval: '5m', range: '1mo', intra: true },
+  { k: '15m', label: '15m', title: '15 menit (1 bulan terakhir)', interval: '15m', range: '1mo', intra: true },
+  { k: '30m', label: '30m', title: '30 menit (1 bulan terakhir)', interval: '30m', range: '1mo', intra: true },
+  { k: '1j', label: '1j', title: '1 jam (6 bulan terakhir)', interval: '60m', range: '6mo', intra: true },
+  { k: '4j', label: '4j', title: '4 jam (1 tahun terakhir)', interval: '60m', range: '1y', intra: true, agg: 4 },
+  { k: 'H', label: 'Harian', title: 'Harian (5 tahun terakhir)', interval: '1d', range: '5y' },
+  { k: 'M', label: 'Mingguan', title: 'Mingguan (10 tahun terakhir)', interval: '1wk', range: '10y' },
+  { k: 'B', label: 'Bulanan', title: 'Bulanan (seluruh data)', interval: '1mo', range: 'max' },
 ];
+// Rentang tampilan untuk grafik harian
+const ZOOMS = [
+  { k: '1B', title: '1 bulan', days: 30 }, { k: '3B', title: '3 bulan', days: 91 }, { k: '6B', title: '6 bulan', days: 182 },
+  { k: 'YTD', title: 'Sejak awal tahun', ytd: true }, { k: '1T', title: '1 tahun', days: 365 }, { k: '2T', title: '2 tahun', days: 730 },
+  { k: '5T', title: '5 tahun', days: 1826 },
+];
+const US_IDX = ['^GSPC', '^IXIC', '^DJI', '^RUT', '^VIX', '^TNX', '^NDX'];
+const symMarket = s => /\.JK$|^\^JK/.test(s) ? 'id' : US_IDX.includes(s) ? 'us' : /^[A-Z]{1,5}([.-][AB])?$/.test(s) ? 'us' : null;
 const INDS = [
   { k: 'ma20', label: 'MA20', color: '#E8A90C', on: true },
   { k: 'ma50', label: 'MA50', color: '#3b82f6', on: true },
@@ -29,11 +42,14 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 
+const market0 = (hashSym() && symMarket(hashSym())) || store.get('market', 'id');
 const state = {
-  symbol: hashSym() || store.get('sym', 'BBCA.JK'),
-  range: store.get('range', '6B'),
+  market: market0,
+  symbol: hashSym() || store.get('sym_' + market0, DEFAULT_SYM[market0]),
+  tf: TFS.some(t => t.k === store.get('tf')) ? store.get('tf') : 'H',
+  zoom: ZOOMS.some(z => z.k === store.get('zoom')) ? store.get('zoom') : '6B',
   inds: Object.fromEntries(INDS.map(i => [i.k, store.get('ind_' + i.k, i.on)])),
-  watch: store.get('watch', DEFAULT_WATCH),
+  watch: store.get('watch_' + market0, market0 === 'id' ? store.get('watch', DEFAULT_WATCH.id).filter(x => symMarket(x) !== 'us') : DEFAULT_WATCH.us),
   live: true, timer: null, lastPrice: null, quotes: {}, daily: null, view: null, loadSeq: 0,
 };
 
@@ -58,11 +74,11 @@ async function api(path) {
 
 /* ---------- charts ---------- */
 const base = {
-  layout: { background: { color: 'transparent' }, textColor: '#8b95a7', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif' },
-  grid: { vertLines: { color: '#123a30' }, horzLines: { color: '#123a30' } },
+  layout: { background: { color: 'transparent' }, textColor: '#9DB8AF', fontFamily: '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif', fontSize: 11 },
+  grid: { vertLines: { color: 'rgba(157,184,175,.07)' }, horzLines: { color: 'rgba(157,184,175,.07)' } },
   rightPriceScale: { borderColor: '#1b4236', minimumWidth: 72 },
   timeScale: { borderColor: '#1b4236', timeVisible: true, secondsVisible: false },
-  crosshair: { mode: 0 },
+  crosshair: { mode: 0, vertLine: { color: 'rgba(232,169,12,.5)', labelBackgroundColor: '#14503f' }, horzLine: { color: 'rgba(232,169,12,.5)', labelBackgroundColor: '#14503f' } },
   autoSize: true,
   localization: { locale: 'id-ID' },
 };
@@ -71,7 +87,7 @@ const sub = { ...base, layout: { ...base.layout, attributionLogo: false } };
 const cRsi = LW.createChart($('cRsi'), { ...sub, timeScale: { ...base.timeScale, visible: false } });
 const cMacd = LW.createChart($('cMacd'), sub);
 
-const candle = cMain.addCandlestickSeries({ upColor: '#16a34a', downColor: '#dc2626', borderVisible: false, wickUpColor: '#16a34a', wickDownColor: '#dc2626' });
+const candle = cMain.addCandlestickSeries({ upColor: '#22c55e', downColor: '#ef4444', borderVisible: false, wickUpColor: '#22c55e', wickDownColor: '#ef4444' });
 const vol = cMain.addHistogramSeries({ priceFormat: { type: 'volume' }, priceScaleId: 'vol', lastValueVisible: false, priceLineVisible: false });
 cMain.priceScale('vol').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
 candle.priceScale().applyOptions({ scaleMargins: { top: 0.08, bottom: 0.22 } });
@@ -96,27 +112,39 @@ let syncing = false;
 }));
 
 /* ---------- data -> chart ---------- */
-function prep(d) {
+function prep(d, agg) {
   // Geser waktu ke zona waktu bursa agar sumbu jam sesuai jam bursa
-  const seen = new Set(), out = [];
+  const seen = new Set();
+  let out = [];
   for (const c of d.candles) {
     const t = c.time + (d.gmtoffset || 0);
     if (seen.has(t)) { out[out.length - 1] = { ...c, time: t }; continue; }
     seen.add(t); out.push({ ...c, time: t });
+  }
+  if (agg) { // gabungkan candle 1 jam menjadi blok 4 jam (per jam bursa)
+    const g = [];
+    for (const c of out) {
+      const key = Math.floor(c.time / (agg * 3600));
+      const l = g[g.length - 1];
+      if (l && l.key === key) { l.high = Math.max(l.high, c.high); l.low = Math.min(l.low, c.low); l.close = c.close; l.volume += c.volume; }
+      else g.push({ ...c, key, time: key * agg * 3600 });
+    }
+    out = g.map(({ key, ...c }) => c);
   }
   return out;
 }
 const toLine = (cs, vals) => cs.map((c, i) => vals[i] == null ? { time: c.time } : { time: c.time, value: vals[i] });
 
 function draw(d, keepView) {
-  const cs = prep(d);
+  const tf = TFS.find(t => t.k === state.tf);
+  const cs = prep(d, d.interval === '60m' && tf.agg ? tf.agg : 0);
   const closes = cs.map(c => c.close);
   const prevRange = keepView ? cMain.timeScale().getVisibleLogicalRange() : null;
   const dec = d.currency === 'IDR' || (closes.at(-1) ?? 0) >= 10000 ? 0 : 2;
   const pf = { priceFormat: { type: 'price', precision: dec, minMove: dec ? 0.01 : 1 } };
   [candle, ov.ma20, ov.ma50, ov.ma200, ov.bbU, ov.bbL].forEach(x => x.applyOptions(pf));
   candle.setData(cs);
-  vol.setData(cs.map(c => ({ time: c.time, value: c.volume, color: c.close >= c.open ? '#16a34a55' : '#dc262655' })));
+  vol.setData(cs.map(c => ({ time: c.time, value: c.volume, color: c.close >= c.open ? 'rgba(34,197,94,.28)' : 'rgba(239,68,68,.28)' })));
   const ma = { ma20: Ind.sma(closes, 20), ma50: Ind.sma(closes, 50), ma200: Ind.sma(closes, 200) };
   for (const k of ['ma20', 'ma50', 'ma200']) ov[k].setData(state.inds[k] ? toLine(cs, ma[k]) : []);
   const bb = Ind.bollinger(closes, 20, 2);
@@ -127,19 +155,22 @@ function draw(d, keepView) {
   macdL.setData(toLine(cs, m.line)); macdS.setData(toLine(cs, m.signal));
   macdH.setData(cs.map((c, i) => m.hist[i] == null ? { time: c.time } : { time: c.time, value: m.hist[i], color: m.hist[i] >= 0 ? '#16a34a99' : '#dc262699' }));
 
-  const intra = d.interval !== '1d' && d.interval !== '1wk';
+  const intra = !['1d', '1wk', '1mo'].includes(d.interval);
   [cMain, cRsi, cMacd].forEach(ch => ch.applyOptions({ timeScale: { timeVisible: intra } }));
 
   if (prevRange) cMain.timeScale().setVisibleLogicalRange(prevRange);
   else setView(cs);
   state.view = { cs, d };
   legend(cs.length - 1);
+  if (window.GS && GS.onChart) GS.onChart(cs, d);
 }
 
 function setView(cs) {
-  const r = RANGES.find(x => x.k === state.range);
   if (!cs.length) return;
-  if (r.intra || r.weekly) return cMain.timeScale().fitContent();
+  const tf = TFS.find(t => t.k === state.tf);
+  if (tf.intra) return cMain.timeScale().setVisibleLogicalRange({ from: Math.max(0, cs.length - 150) - 0.5, to: cs.length - 0.5 + 4 });
+  if (tf.k !== 'H') return cMain.timeScale().setVisibleLogicalRange({ from: Math.max(0, cs.length - 160) - 0.5, to: cs.length - 0.5 + 3 });
+  const r = ZOOMS.find(x => x.k === state.zoom);
   const last = cs.at(-1).time;
   let from;
   if (r.ytd) { const y = new Date(last * 1000).getUTCFullYear(); from = Date.UTC(y, 0, 1) / 1000; }
@@ -163,7 +194,7 @@ cMain.subscribeCrosshairMove(p => {
 
 /* ---------- header & analysis ---------- */
 function header(d) {
-  const prev = d.interval === '1d' || d.interval === '1wk' ? null : d.previousClose;
+  const prev = ['1d', '1wk', '1mo'].includes(d.interval) ? null : d.previousClose;
   const daily = state.daily && state.daily.symbol === d.symbol ? state.daily : null;
   const dc = daily ? daily.candles : [];
   // Penutupan kemarin = candle harian kedua terakhir (bila tersedia)
@@ -182,7 +213,7 @@ function header(d) {
   state.lastPrice = price; state.lastSym = d.symbol;
   pe.textContent = fmtNum(price, d.currency);
   $('chg').className = 'chg ' + cls(ch);
-  $('chg').textContent = ch == null ? '' : `${ch > 0 ? '+' : ''}${fmtNum(ch, d.currency)} (${fmtPct(pct)}) hari ini`;
+  $('chg').innerHTML = ch == null ? '' : `<span class="pill ${cls(ch)}">${ch > 0 ? '▲' : ch < 0 ? '▼' : ''} ${esc(fmtNum(Math.abs(ch), d.currency))} (${esc(fmtPct(pct))})</span> <span class="muted">hari ini</span>`;
   document.title = `${d.symbol} ${fmtNum(price, d.currency)} · GetStock`;
   return { pc, pct };
 }
@@ -268,16 +299,16 @@ function stats(d, daily, a, h) {
 /* ---------- load ---------- */
 async function load(keepView = false) {
   const seq = ++state.loadSeq;
-  const sym = state.symbol, r = RANGES.find(x => x.k === state.range) || RANGES[4];
+  const sym = state.symbol, tf = TFS.find(x => x.k === state.tf) || TFS[6];
   try {
     const dailyP = api(`${API}/chart?symbol=${encodeURIComponent(sym)}&range=2y&interval=1d`);
-    const viewP = r.range ? api(`${API}/chart?symbol=${encodeURIComponent(sym)}&range=${r.range}&interval=${r.interval}`) : dailyP;
+    const viewP = api(`${API}/chart?symbol=${encodeURIComponent(sym)}&range=${tf.range}&interval=${tf.interval}`);
     const [daily, view] = await Promise.all([dailyP, viewP]);
     if (seq !== state.loadSeq) return;
     state.daily = daily;
     $('err').hidden = true;
     draw(view, keepView);
-    const h = header(view.interval === '1d' ? daily : { ...view, dayHigh: daily.dayHigh, dayLow: daily.dayLow, dayVolume: daily.dayVolume });
+    const h = header({ ...daily, price: view.price ?? daily.price, marketTime: view.marketTime ?? daily.marketTime });
     const a = analyze(daily, daily.price);
     stats(daily, daily, a, h);
     if (window.GS && GS.onStock) GS.onStock(daily, view, keepView);
@@ -295,7 +326,9 @@ function open(sym, quiet) {
   sym = String(sym).trim().toUpperCase();
   if (!sym) return;
   const changed = sym !== state.symbol || !state.daily;
-  state.symbol = sym; store.set('sym', sym);
+  const m = symMarket(sym);
+  if (m && m !== state.market) setMarket(m, true);
+  state.symbol = sym; store.set('sym_' + state.market, sym);
   if (!quiet) {
     if (location.hash.slice(1) !== encodeURIComponent(sym)) history.replaceState(null, '', '#' + encodeURIComponent(sym));
     if (window.GS && GS.show) GS.show('saham', true);
@@ -315,9 +348,9 @@ function renderWatch() {
   $('watch').innerHTML = state.watch.map(s => {
     const q = state.quotes[s] || {};
     return `<li data-s="${esc(s)}" class="${s === state.symbol ? 'sel' : ''}" tabindex="0">
-      <div><div class="s">${esc(s)}</div><div class="n">${esc(q.error ? 'Tidak ditemukan' : q.name || '…')}</div></div>
+      <div><div class="s">${esc(s.replace(/\.JK$/, ''))}</div><div class="n">${esc(q.error ? 'Tidak ditemukan' : q.name || '…')}</div></div>
       <div>${spark(q.spark, (q.change ?? 0) >= 0)}</div>
-      <div class="r"><div class="p">${fmtNum(q.price, q.currency)}</div><div class="c ${cls(q.change)}">${fmtPct(q.changePct)}</div></div>
+      <div class="r"><div class="p">${fmtNum(q.price, q.currency)}</div><div class="c pill sm ${cls(q.change)}">${fmtPct(q.changePct)}</div></div>
       <button class="x" data-rm="${esc(s)}" title="Hapus" aria-label="Hapus ${esc(s)}">×</button></li>`;
   }).join('');
 }
@@ -348,7 +381,7 @@ async function loadQuotes() {
 }
 $('watch').addEventListener('click', e => {
   const rm = e.target.closest('[data-rm]');
-  if (rm) { state.watch = state.watch.filter(s => s !== rm.dataset.rm); store.set('watch', state.watch); renderWatch(); return; }
+  if (rm) { state.watch = state.watch.filter(s => s !== rm.dataset.rm); store.set('watch_' + state.market, state.watch); renderWatch(); return; }
   const li = e.target.closest('li'); if (li) open(li.dataset.s);
 });
 $('watch').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.s) open(e.target.dataset.s); });
@@ -358,15 +391,19 @@ $('addBtn').addEventListener('click', () => {
 
 /* ---------- toolbar ---------- */
 function renderToolbar() {
-  $('ranges').innerHTML = RANGES.map(r => `<button type="button" data-r="${r.k}" title="${r.title}" aria-pressed="${r.k === state.range}">${r.k}</button>`).join('');
-  $('inds').innerHTML = INDS.map(i => `<button type="button" data-i="${i.k}" aria-pressed="${!!state.inds[i.k]}"><span style="color:${i.color}">●</span> ${i.label}</button>`).join('');
+  $('tfs').innerHTML = TFS.map(t => `<button type="button" data-t="${t.k}" title="${t.title}" aria-pressed="${t.k === state.tf}">${t.label}</button>`).join('');
+  $('ranges').hidden = state.tf !== 'H';
+  $('ranges').innerHTML = ZOOMS.map(r => `<button type="button" data-r="${r.k}" title="${r.title}" aria-pressed="${r.k === state.zoom}">${r.k}</button>`).join('');
+  $('inds').innerHTML = INDS.map(i => `<button type="button" data-i="${i.k}" aria-pressed="${!!state.inds[i.k]}"><span class="sw" style="background:${i.color}"></span>${i.label}</button>`).join('');
 }
+$('tfs').addEventListener('click', e => {
+  const b = e.target.closest('[data-t]'); if (!b || b.dataset.t === state.tf) return;
+  state.tf = b.dataset.t; store.set('tf', state.tf); renderToolbar(); load(false);
+});
 $('ranges').addEventListener('click', e => {
   const b = e.target.closest('[data-r]'); if (!b) return;
-  const prev = RANGES.find(x => x.k === state.range), next = RANGES.find(x => x.k === b.dataset.r);
-  state.range = next.k; store.set('range', next.k); renderToolbar();
-  // Rentang harian memakai data yang sama: cukup geser tampilan
-  if (!prev.range && !next.range && state.view) setView(state.view.cs); else load(false);
+  state.zoom = b.dataset.r; store.set('zoom', state.zoom); renderToolbar();
+  if (state.view) setView(state.view.cs);
 });
 $('inds').addEventListener('click', e => {
   const b = e.target.closest('[data-i]'); if (!b) return;
@@ -398,6 +435,24 @@ $('searchForm').addEventListener('submit', e => { e.preventDefault(); pick(sAct 
 q.addEventListener('blur', () => setTimeout(() => { sItems = []; showSugg(); }, 150));
 function pick(s) { q.value = ''; sItems = []; showSugg(); q.blur(); open(s); }
 
+/* ---------- pasar Indonesia / AS ---------- */
+function setMarket(m, fromOpen) {
+  if (m !== 'id' && m !== 'us') return;
+  const changed = m !== state.market;
+  state.market = m; store.set('market', m);
+  document.documentElement.dataset.market = m;
+  document.querySelectorAll('#mkt button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === m));
+  if (!changed) return;
+  state.watch = store.get('watch_' + m, DEFAULT_WATCH[m]); state.quotes = {};
+  renderWatch(); loadQuotes();
+  if (!fromOpen) {
+    const sym = store.get('sym_' + m, DEFAULT_SYM[m]);
+    if (window.GS && GS.view === 'saham') open(sym); else { state.symbol = sym; state.daily = null; open(sym, true); }
+    if (window.GS && GS.onMarket) GS.onMarket(m);
+  } else if (window.GS && GS.onMarket) GS.onMarket(m, true);
+}
+$('mkt').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) setMarket(b.dataset.m); });
+
 /* ---------- live refresh ---------- */
 function tick() {
   if (document.hidden) return;
@@ -414,8 +469,10 @@ function setLive(on) {
 $('liveBtn').addEventListener('click', () => setLive(!state.live));
 document.addEventListener('visibilitychange', () => { if (!document.hidden && state.live) tick(); });
 
-window.GS = Object.assign(window.GS || {}, { state, api, open, reload: () => load(false), quotesFor, fmtNum, fmtVol, fmtPct, cls, esc, clock, store, ROUTES, hashSym,
-  addWatch(s) { if (!state.watch.includes(s)) { state.watch.push(s); store.set('watch', state.watch); loadQuotes(); } } });
+window.GS = Object.assign(window.GS || {}, { state, api, open, setMarket, symMarket, chart: cMain, candle, reload: () => load(false), quotesFor, fmtNum, fmtVol, fmtPct, cls, esc, clock, store, ROUTES, hashSym,
+  addWatch(s) { if (!state.watch.includes(s)) { state.watch.push(s); store.set('watch_' + state.market, state.watch); loadQuotes(); } } });
+document.documentElement.dataset.market = state.market;
+document.querySelectorAll('#mkt button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === state.market));
 renderToolbar(); renderWatch();
 open(state.symbol, true); loadQuotes(); setLive(true);
 }
