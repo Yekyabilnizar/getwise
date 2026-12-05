@@ -27,7 +27,7 @@ async function load(force) {
     const r = await api(`/api/getstock/events?symbols=${encodeURIComponent(p.join(','))}`).catch(() => ({ items: [] }));
     done += p.length; if (G.state.market === m) $('kdInfo').textContent = `Mengambil data ${done}/${uni.length} saham…`;
     return r.items || [];
-  }), 3);
+  }), 2);
   st.loading = null;
   const items = res.flat().filter(x => x && !x.error);
   if (items.length) store.set('kal_' + m, { t: Date.now(), items });

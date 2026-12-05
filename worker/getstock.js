@@ -33,8 +33,15 @@ export async function yahoo(path, ctx, ttl = TTL) {
     const hit = await cache.match(key);
     if (hit) return hit.json();
   }
-  const r = await fetch(url, { headers: { 'user-agent': UA, accept: 'application/json' } });
-  if (!r.ok) throw err(`Yahoo ${r.status}`, r.status === 404 ? 404 : 502);
+  // Yahoo kadang menolak sesaat (429 terlalu banyak permintaan / 5xx / koneksi putus): coba sekali lagi
+  let r;
+  for (let attempt = 0; ; attempt++) {
+    try { r = await fetch(url, { headers: { 'user-agent': UA, accept: 'application/json' } }); } catch (e) { if (attempt) throw err('Yahoo tidak bisa dihubungi', 502); }
+    if (r && (r.ok || r.status === 404 || r.status === 400)) break;
+    if (attempt) break;
+    await new Promise(res => setTimeout(res, 350 + Math.random() * 400));
+  }
+  if (!r.ok) throw err(r.status === 429 ? 'Yahoo sedang membatasi permintaan, coba lagi sebentar' : `Yahoo ${r.status}`, r.status === 404 ? 404 : 502);
   const text = await r.text();
   if (cache) {
     const res = new Response(text, { headers: { 'content-type': 'application/json', 'cache-control': `public, max-age=${ttl}` } });
