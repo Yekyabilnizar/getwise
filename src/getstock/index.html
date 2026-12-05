@@ -76,14 +76,39 @@
 
   <!-- ============ SCREENER ============ -->
   <div class="view" id="v-screener" hidden>
-    <div class="vhead"><div><h1>Screener saham</h1><p class="muted">Saring saham likuid di pasar yang dipilih dengan kriteria teknikal. Klik judul kolom untuk mengurutkan.</p></div></div>
-    <div class="filters">
-      <label>Strategi<select id="scPreset"></select></label>
-      <label>Sektor<select id="scSector"><option value="">Semua sektor</option></select></label>
-      <label>Cari<input id="scText" type="search" placeholder="Kode atau nama"></label>
+    <div class="vhead"><div><h1>Screener saham</h1><p class="muted">Pilih rekomendasi screener atau buat screener sendiri dari aturan harga, teknikal, dan fundamental. Klik judul kolom untuk mengurutkan, klik baris untuk membuka grafik.</p></div></div>
+    <section class="sc-sec">
+      <h2>Rekomendasi screener</h2>
+      <div class="sc-cards" id="scCards"></div>
+      <button type="button" class="link-btn" id="scMore">Tampilkan semua</button>
+    </section>
+    <section class="sc-sec">
+      <div class="sc-mine-h"><h2>Screener saya</h2><button type="button" class="btn-s" id="scNew">+ Buat screener</button></div>
+      <div class="chips" id="scMine"></div>
+    </section>
+    <div class="card sc-builder" id="scBuilder" hidden>
+      <div class="sc-b-head"><h2 id="scBuilderTitle">Buat screener</h2><button type="button" class="ghost" id="scClose" aria-label="Tutup">✕</button></div>
+      <label class="sc-name">Nama screener<input id="scName" maxlength="40" placeholder="mis. Bank murah dividen besar"></label>
+      <p class="muted small">Saham harus memenuhi <b>semua</b> aturan di bawah.</p>
+      <div id="scRules" class="sc-rules"></div>
+      <div class="sc-b-act">
+        <button type="button" class="btn-s ghost2" id="scAddRule">+ Tambah aturan</button>
+        <span class="sp"></span>
+        <button type="button" class="btn-s ghost2 danger" id="scDel" hidden>Hapus</button>
+        <button type="button" class="btn-s ghost2" id="scRun">Coba jalankan</button>
+        <button type="button" class="btn-s" id="scSave">Simpan</button>
+      </div>
     </div>
-    <p class="muted small" id="scInfo">Memuat data…</p>
+    <div class="card sc-result">
+      <div id="scHead" class="sc-head"></div>
+      <div class="filters">
+        <label>Sektor<select id="scSector"><option value="">Semua sektor</option></select></label>
+        <label>Cari<input id="scText" type="search" placeholder="Kode atau nama"></label>
+      </div>
+      <p class="muted small" id="scInfo">Memuat data…</p>
+    </div>
     <div class="scroll card flush"><table class="tbl" id="scTable"></table></div>
+    <p class="muted small">Screener membantu menyaring ide, bukan rekomendasi beli/jual. Data fundamental bisa kosong atau tertunda untuk sebagian saham.</p>
   </div>
 
   <!-- ============ BANDINGKAN ============ -->
@@ -226,6 +251,7 @@
 <script src="/getstock/indicators.js"></script>
 <script src="/getstock/app.js"></script>
 <script src="/getstock/features.js"></script>
+<script src="/getstock/screener.js"></script>
 <script src="/getstock/draw.js"></script>
 <script src="/getstock/ticker.js"></script>
 </body>

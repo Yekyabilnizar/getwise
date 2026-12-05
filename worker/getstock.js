@@ -138,8 +138,13 @@ export async function bulk(symbols, range, ctx) {
 /* ---------- fundamental (quoteSummary butuh cookie + crumb Yahoo) ---------- */
 let SESSION = null; // { cookie, crumb, t }
 
-async function yahooSession(force) {
-  if (!force && SESSION && Date.now() - SESSION.t < 3600e3) return SESSION;
+let SESSION_P = null; // permintaan sesi yang sedang berjalan, dipakai bersama oleh panggilan paralel
+function yahooSession(force) {
+  if (!force && SESSION && Date.now() - SESSION.t < 3600e3) return Promise.resolve(SESSION);
+  if (!SESSION_P) SESSION_P = newSession().finally(() => { SESSION_P = null; });
+  return SESSION_P;
+}
+async function newSession() {
   const r = await fetch('https://fc.yahoo.com/', { headers: { 'user-agent': UA }, redirect: 'manual' });
   const raw = typeof r.headers.getSetCookie === 'function' ? r.headers.getSetCookie() : [r.headers.get('set-cookie') || ''];
   const cookie = raw.map(c => c.split(';')[0]).filter(Boolean).join('; ');
@@ -191,6 +196,22 @@ export async function profile(symbol, ctx) {
   return data;
 }
 
+// Data fundamental ringkas untuk banyak saham sekaligus (untuk screener). Maks. 10 simbol per permintaan.
+const FUND_KEYS = ['marketCap', 'pe', 'forwardPe', 'pbv', 'eps', 'dividendYield', 'payoutRatio', 'beta', 'roe', 'roa', 'der', 'npm', 'revenueGrowth', 'earningsGrowth'];
+export async function fundamentals(symbols, ctx) {
+  const list = [...new Set(symbols.map(s => s.trim()).filter(Boolean))].slice(0, MAX_SYMBOLS);
+  if (!list.length) throw err('Simbol kosong', 400);
+  const items = await Promise.all(list.map(async s => {
+    try {
+      const d = await profile(s, ctx);
+      const o = { symbol: d.symbol };
+      FUND_KEYS.forEach(k => { o[k] = d[k] ?? null; });
+      return o;
+    } catch (e) { return { symbol: s.toUpperCase(), error: e.message }; }
+  }));
+  return { items };
+}
+
 export async function handleGetStock(request, url, ctx) {
   const send = (data, status = 200) => new Response(JSON.stringify(data), {
     status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
@@ -204,6 +225,7 @@ export async function handleGetStock(request, url, ctx) {
       case '/api/getstock/search': return send(await search(p.get('q'), ctx));
       case '/api/getstock/bulk': return send(await bulk((p.get('symbols') || '').split(','), p.get('range'), ctx));
       case '/api/getstock/profile': return send(await profile(p.get('symbol'), ctx));
+      case '/api/getstock/fundamentals': return send(await fundamentals((p.get('symbols') || '').split(','), ctx));
       default: return send({ error: 'Tidak ditemukan.' }, 404);
     }
   } catch (e) {
