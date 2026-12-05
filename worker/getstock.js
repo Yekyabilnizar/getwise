@@ -6,17 +6,23 @@
  *   GET /api/getstock/chart?symbol=BBCA.JK&range=6mo&interval=1d
  *   GET /api/getstock/quote?symbols=BBCA.JK,TLKM.JK,AAPL
  *   GET /api/getstock/search?q=telkom
+ *   GET /api/getstock/bulk?symbols=BBCA.JK,BBRI.JK&range=1y   (maks. 10 simbol: harga penutupan & volume harian, untuk screener/bandingkan)
+ *   GET /api/getstock/profile?symbol=BBCA.JK                  (fundamental & profil perusahaan; di-cache 6 jam)
+ *
+ * Batas Workers gratis: 50 subrequest per permintaan. Tiap simbol memakai maks. 3 (cache match, fetch, cache put),
+ * jadi endpoint multi-simbol dibatasi 10 simbol; halaman memecah daftar panjang menjadi beberapa permintaan.
  */
 const YF = 'https://query1.finance.yahoo.com';
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36';
 const TTL = 10; // detik
+const MAX_SYMBOLS = 10;
 const RANGES = new Set(['1d', '5d', '1mo', '3mo', '6mo', '1y', '2y', '5y', '10y', 'ytd', 'max']);
 const INTERVALS = new Set(['1m', '2m', '5m', '15m', '30m', '60m', '90m', '1h', '1d', '5d', '1wk', '1mo']);
 const SYM = /^[A-Za-z0-9.^=\-]{1,20}$/;
 
 const err = (message, status) => Object.assign(new Error(message), { status });
 
-async function yahoo(path, ctx) {
+async function yahoo(path, ctx, ttl = TTL) {
   const url = YF + path;
   const cache = typeof caches !== 'undefined' ? caches.default : null;
   const key = new Request(url);
@@ -28,7 +34,7 @@ async function yahoo(path, ctx) {
   if (!r.ok) throw err(`Yahoo ${r.status}`, r.status === 404 ? 404 : 502);
   const text = await r.text();
   if (cache) {
-    const res = new Response(text, { headers: { 'content-type': 'application/json', 'cache-control': `public, max-age=${TTL}` } });
+    const res = new Response(text, { headers: { 'content-type': 'application/json', 'cache-control': `public, max-age=${ttl}` } });
     const p = cache.put(key, res);
     ctx && ctx.waitUntil ? ctx.waitUntil(p) : await p;
   }
@@ -40,11 +46,11 @@ function checkSymbol(s) {
   return s.toUpperCase();
 }
 
-export async function chart(symbol, range, interval, ctx) {
+export async function chart(symbol, range, interval, ctx, ttl) {
   symbol = checkSymbol(symbol);
   if (!RANGES.has(range)) range = '6mo';
   if (!INTERVALS.has(interval)) interval = '1d';
-  const j = await yahoo(`/v8/finance/chart/${encodeURIComponent(symbol)}?range=${range}&interval=${interval}&includePrePost=false&events=div%2Csplit`, ctx);
+  const j = await yahoo(`/v8/finance/chart/${encodeURIComponent(symbol)}?range=${range}&interval=${interval}&includePrePost=false&events=div%2Csplit`, ctx, ttl || (interval === '1d' || interval === '1wk' ? 30 : TTL));
   const res = j && j.chart && j.chart.result && j.chart.result[0];
   if (!res) throw err((j && j.chart && j.chart.error && j.chart.error.description) || 'Data tidak ditemukan', 404);
   const m = res.meta || {};
@@ -79,7 +85,7 @@ export async function chart(symbol, range, interval, ctx) {
 }
 
 export async function quotes(symbols, ctx) {
-  const list = [...new Set(symbols.map(s => s.trim()).filter(Boolean))].slice(0, 30);
+  const list = [...new Set(symbols.map(s => s.trim()).filter(Boolean))].slice(0, MAX_SYMBOLS);
   const out = await Promise.all(list.map(async s => {
     try {
       const d = await chart(s, '5d', '1d', ctx);
@@ -91,6 +97,7 @@ export async function quotes(symbols, ctx) {
         change: price != null && prev ? price - prev : null,
         changePct: price != null && prev ? (price / prev - 1) * 100 : null,
         marketTime: d.marketTime, spark: cs.map(c => c.close),
+        volume: d.dayVolume ?? (cs.length ? cs[cs.length - 1].volume : null),
       };
     } catch (e) {
       return { symbol: s.toUpperCase(), error: e.message };
@@ -110,6 +117,80 @@ export async function search(q, ctx) {
   };
 }
 
+export async function bulk(symbols, range, ctx) {
+  if (!['3mo', '6mo', '1y', '2y', '5y'].includes(range)) range = '1y';
+  const interval = range === '5y' ? '1wk' : '1d';
+  const list = [...new Set(symbols.map(s => s.trim()).filter(Boolean))].slice(0, MAX_SYMBOLS);
+  const out = await Promise.all(list.map(async s => {
+    try {
+      const d = await chart(s, range, interval, ctx, 120);
+      return {
+        symbol: d.symbol, name: d.name, currency: d.currency, price: d.price, high52: d.high52, low52: d.low52,
+        t: d.candles.map(c => c.time), c: d.candles.map(c => c.close), v: d.candles.map(c => c.volume),
+      };
+    } catch (e) {
+      return { symbol: s.toUpperCase(), error: e.message };
+    }
+  }));
+  return { fetchedAt: Date.now(), range, interval, items: out };
+}
+
+/* ---------- fundamental (quoteSummary butuh cookie + crumb Yahoo) ---------- */
+let SESSION = null; // { cookie, crumb, t }
+
+async function yahooSession(force) {
+  if (!force && SESSION && Date.now() - SESSION.t < 3600e3) return SESSION;
+  const r = await fetch('https://fc.yahoo.com/', { headers: { 'user-agent': UA }, redirect: 'manual' });
+  const raw = typeof r.headers.getSetCookie === 'function' ? r.headers.getSetCookie() : [r.headers.get('set-cookie') || ''];
+  const cookie = raw.map(c => c.split(';')[0]).filter(Boolean).join('; ');
+  if (!cookie) throw err('Sesi Yahoo tidak tersedia', 502);
+  const c = await fetch(YF + '/v1/test/getcrumb', { headers: { 'user-agent': UA, cookie } });
+  const crumb = (await c.text()).trim();
+  if (!c.ok || !crumb || crumb.length > 40 || crumb.includes('<')) throw err('Crumb Yahoo tidak tersedia', 502);
+  SESSION = { cookie, crumb, t: Date.now() };
+  return SESSION;
+}
+
+const raw = v => (v && typeof v === 'object' ? (v.raw ?? null) : v ?? null);
+
+export async function profile(symbol, ctx) {
+  symbol = checkSymbol(symbol);
+  const cache = typeof caches !== 'undefined' ? caches.default : null;
+  const key = new Request(`https://getstock.cache/profile/${encodeURIComponent(symbol)}`);
+  if (cache) { const hit = await cache.match(key); if (hit) return hit.json(); }
+  const modules = 'summaryDetail,defaultKeyStatistics,financialData,assetProfile,price';
+  let j;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const ses = await yahooSession(attempt > 0);
+    const r = await fetch(`${YF}/v10/finance/quoteSummary/${encodeURIComponent(symbol)}?modules=${modules}&crumb=${encodeURIComponent(ses.crumb)}`,
+      { headers: { 'user-agent': UA, cookie: ses.cookie, accept: 'application/json' } });
+    if (r.status === 401 || r.status === 403) { SESSION = null; continue; }
+    if (r.status === 404) throw err('Data fundamental tidak ditemukan', 404);
+    if (!r.ok) throw err(`Yahoo ${r.status}`, 502);
+    j = await r.json();
+    break;
+  }
+  const res = j && j.quoteSummary && j.quoteSummary.result && j.quoteSummary.result[0];
+  if (!res) throw err('Data fundamental belum tersedia', 502);
+  const sd = res.summaryDetail || {}, ks = res.defaultKeyStatistics || {}, fd = res.financialData || {}, ap = res.assetProfile || {}, pr = res.price || {};
+  const data = {
+    symbol, name: pr.longName || pr.shortName || symbol, currency: pr.currency || sd.currency || '',
+    sector: ap.sector || '', industry: ap.industry || '', website: ap.website || '', employees: ap.fullTimeEmployees ?? null,
+    summary: ap.longBusinessSummary || '',
+    marketCap: raw(sd.marketCap) ?? raw(pr.marketCap), pe: raw(sd.trailingPE), forwardPe: raw(sd.forwardPE),
+    pbv: raw(ks.priceToBook), eps: raw(ks.trailingEps), bookValue: raw(ks.bookValue), shares: raw(ks.sharesOutstanding),
+    dividendYield: raw(sd.dividendYield) ?? raw(sd.trailingAnnualDividendYield), payoutRatio: raw(sd.payoutRatio), beta: raw(sd.beta),
+    roe: raw(fd.returnOnEquity), roa: raw(fd.returnOnAssets), der: raw(fd.debtToEquity), npm: raw(fd.profitMargins),
+    revenue: raw(fd.totalRevenue), revenueGrowth: raw(fd.revenueGrowth), earningsGrowth: raw(fd.earningsGrowth),
+    avgVolume: raw(sd.averageVolume), fetchedAt: Date.now(),
+  };
+  if (cache) {
+    const p = cache.put(key, new Response(JSON.stringify(data), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=21600' } }));
+    ctx && ctx.waitUntil ? ctx.waitUntil(p) : await p;
+  }
+  return data;
+}
+
 export async function handleGetStock(request, url, ctx) {
   const send = (data, status = 200) => new Response(JSON.stringify(data), {
     status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
@@ -121,6 +202,8 @@ export async function handleGetStock(request, url, ctx) {
       case '/api/getstock/chart': return send(await chart(p.get('symbol'), p.get('range'), p.get('interval'), ctx));
       case '/api/getstock/quote': return send(await quotes((p.get('symbols') || '').split(','), ctx));
       case '/api/getstock/search': return send(await search(p.get('q'), ctx));
+      case '/api/getstock/bulk': return send(await bulk((p.get('symbols') || '').split(','), p.get('range'), ctx));
+      case '/api/getstock/profile': return send(await profile(p.get('symbol'), ctx));
       default: return send({ error: 'Tidak ditemukan.' }, 404);
     }
   } catch (e) {

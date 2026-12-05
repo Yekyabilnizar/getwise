@@ -19,7 +19,7 @@ T = {
         foot_about="Kalkulator dan panduan keuangan untuk orang Indonesia. Gratis, tanpa daftar, dan semua perhitungan dilakukan di perangkat Anda.",
         foot_calcs="Kalkulator", foot_guides="Panduan", foot_all_guides="Semua panduan →", foot_site="Tentang",
         about_us="Tentang kami", contact="Kontak", send_feedback="Kirim masukan", privacy="Kebijakan privasi", terms="Syarat &amp; penafian",
-        stock_h="GetStock: analisis saham", stock_p="Grafik harga saham IDX dan global, MA, RSI, MACD, dan ringkasan teknikal. Data diperbarui otomatis.", stock_b="Buka GetStock →",
+        stock_h="GetStock: analisis saham", stock_p="Ringkasan pasar IHSG, screener, grafik dan indikator teknikal, fundamental, portofolio, dan alert harga. Data diperbarui otomatis.", stock_b="Buka GetStock →",
         foot_note="Hasil perhitungan dan artikel bersifat informasi umum, bukan nasihat keuangan, pajak, atau hukum. Aturan diperbarui per",
         # beranda
         eyebrow="Kalkulator & panduan keuangan Indonesia", hero_h1="Hitung pajak, gaji, cicilan, dan investasi dengan yakin",
@@ -83,7 +83,7 @@ T = {
         foot_about="Financial calculators and guides for people living and working in Indonesia. Free, no sign-up, and every calculation runs on your own device.",
         foot_calcs="Calculators", foot_guides="Guides", foot_all_guides="All guides →", foot_site="About",
         about_us="About us", contact="Contact", send_feedback="Send feedback", privacy="Privacy policy", terms="Terms &amp; disclaimer",
-        stock_h="GetStock: stock analysis", stock_p="Charts for Indonesian (IDX) and global stocks with MA, RSI, MACD, and a technical summary. Data refreshes automatically.", stock_b="Open GetStock →",
+        stock_h="GetStock: stock analysis", stock_p="IDX market overview, stock screener, charts with technical indicators, fundamentals, portfolio, and price alerts (in Indonesian). Data refreshes automatically.", stock_b="Open GetStock →",
         foot_note="Calculations and articles are general information, not financial, tax, or legal advice. Rules updated as of",
         eyebrow="Indonesian finance calculators & guides", hero_h1="Calculate tax, salary, loans, and investments with confidence",
         hero_lead="Indonesian income tax (PPh 21, TER method), take-home pay, THR, BPJS, mortgages, vehicle loans, deposits, and investments. Based on the latest 2026 rules, with step-by-step explanations.",
