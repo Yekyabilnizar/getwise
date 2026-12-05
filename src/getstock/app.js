@@ -22,13 +22,15 @@ const INDS = [
   { k: 'bb', label: 'Bollinger', color: '#64748b', on: false },
 ];
 
+const ROUTES = ['pasar', 'saham', 'screener', 'bandingkan', 'portofolio'];
+const hashSym = () => { const h = decodeURIComponent(location.hash.slice(1)); return h && !ROUTES.includes(h) ? h : ''; };
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 
 const state = {
-  symbol: decodeURIComponent(location.hash.slice(1)) || store.get('sym', 'BBCA.JK'),
+  symbol: hashSym() || store.get('sym', 'BBCA.JK'),
   range: store.get('range', '6B'),
   inds: Object.fromEntries(INDS.map(i => [i.k, store.get('ind_' + i.k, i.on)])),
   watch: store.get('watch', DEFAULT_WATCH),
@@ -278,6 +280,7 @@ async function load(keepView = false) {
     const h = header(view.interval === '1d' ? daily : { ...view, dayHigh: daily.dayHigh, dayLow: daily.dayLow, dayVolume: daily.dayVolume });
     const a = analyze(daily, daily.price);
     stats(daily, daily, a, h);
+    if (window.GS && GS.onStock) GS.onStock(daily, view, keepView);
     $('updated').textContent = 'Diperbarui ' + clock(Date.now());
     markWatch();
   } catch (e) {
@@ -288,13 +291,17 @@ async function load(keepView = false) {
   }
 }
 
-function open(sym) {
+function open(sym, quiet) {
   sym = String(sym).trim().toUpperCase();
   if (!sym) return;
+  const changed = sym !== state.symbol || !state.daily;
   state.symbol = sym; store.set('sym', sym);
-  if (location.hash.slice(1) !== sym) history.replaceState(null, '', '#' + encodeURIComponent(sym));
-  state.lastPrice = null;
-  load(false);
+  if (!quiet) {
+    if (location.hash.slice(1) !== encodeURIComponent(sym)) history.replaceState(null, '', '#' + encodeURIComponent(sym));
+    if (window.GS && GS.show) GS.show('saham', true);
+  }
+  if (changed || !quiet) { state.lastPrice = null; load(false); }
+  markWatch();
 }
 
 /* ---------- watchlist ---------- */
@@ -315,15 +322,22 @@ function renderWatch() {
   }).join('');
 }
 function markWatch() { document.querySelectorAll('#watch li').forEach(li => li.classList.toggle('sel', li.dataset.s === state.symbol)); }
+async function quotesFor(symbols) {
+  // Server membatasi 10 simbol per permintaan: pecah lalu gabungkan
+  const list = [...new Set(symbols)], parts = [];
+  for (let i = 0; i < list.length; i += 10) parts.push(list.slice(i, i + 10));
+  const res = await Promise.all(parts.map(p => api('/api/getstock/quote?symbols=' + encodeURIComponent(p.join(','))).catch(() => ({ quotes: [] }))));
+  return res.flatMap(r => r.quotes || []);
+}
 async function loadQuotes() {
   if (!state.watch.length) return renderWatch();
   try {
-    const j = await api(API + '/quote?symbols=' + encodeURIComponent(state.watch.join(',')));
+    const qs = await quotesFor(state.watch);
     const old = state.quotes;
     state.quotes = {};
-    j.quotes.forEach(q => { state.quotes[q.symbol] = q; });
+    qs.forEach(q => { state.quotes[q.symbol] = q; });
     renderWatch();
-    j.quotes.forEach(q => {
+    qs.forEach(q => {
       const o = old[q.symbol];
       if (o && o.price != null && q.price != null && o.price !== q.price) {
         const el = document.querySelector(`#watch li[data-s="${CSS.escape(q.symbol)}"] .p`);
@@ -339,7 +353,7 @@ $('watch').addEventListener('click', e => {
 });
 $('watch').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.s) open(e.target.dataset.s); });
 $('addBtn').addEventListener('click', () => {
-  if (!state.watch.includes(state.symbol)) { state.watch.push(state.symbol); store.set('watch', state.watch); loadQuotes(); }
+  GS.addWatch(state.symbol);
 });
 
 /* ---------- toolbar ---------- */
@@ -385,7 +399,12 @@ q.addEventListener('blur', () => setTimeout(() => { sItems = []; showSugg(); }, 
 function pick(s) { q.value = ''; sItems = []; showSugg(); q.blur(); open(s); }
 
 /* ---------- live refresh ---------- */
-function tick() { if (!document.hidden) { load(true); loadQuotes(); } }
+function tick() {
+  if (document.hidden) return;
+  if (!window.GS || GS.view === 'saham') load(true);
+  loadQuotes();
+  if (window.GS && GS.tick) GS.tick();
+}
 function setLive(on) {
   state.live = on; clearInterval(state.timer);
   if (on) state.timer = setInterval(tick, REFRESH_MS);
@@ -394,8 +413,9 @@ function setLive(on) {
 }
 $('liveBtn').addEventListener('click', () => setLive(!state.live));
 document.addEventListener('visibilitychange', () => { if (!document.hidden && state.live) tick(); });
-window.addEventListener('hashchange', () => { const s = decodeURIComponent(location.hash.slice(1)); if (s && s !== state.symbol) open(s); });
 
+window.GS = Object.assign(window.GS || {}, { state, api, open, reload: () => load(false), quotesFor, fmtNum, fmtVol, fmtPct, cls, esc, clock, store, ROUTES, hashSym,
+  addWatch(s) { if (!state.watch.includes(s)) { state.watch.push(s); store.set('watch', state.watch); loadQuotes(); } } });
 renderToolbar(); renderWatch();
-open(state.symbol); loadQuotes(); setLive(true);
+open(state.symbol, true); loadQuotes(); setLive(true);
 }

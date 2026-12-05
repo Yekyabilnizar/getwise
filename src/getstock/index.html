@@ -22,6 +22,15 @@
   </div>
 </header>
 
+<nav class="tabs" id="tabs" aria-label="Menu GetStock">
+  <a href="#pasar" data-v="pasar">Pasar</a>
+  <a href="#saham" data-v="saham" id="tabSaham">Grafik &amp; analisis</a>
+  <a href="#screener" data-v="screener">Screener</a>
+  <a href="#bandingkan" data-v="bandingkan">Bandingkan</a>
+  <a href="#portofolio" data-v="portofolio">Portofolio &amp; alert</a>
+</nav>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
 <div class="layout">
   <aside class="side">
     <div class="side-head">
@@ -33,6 +42,86 @@
   </aside>
 
   <main class="main">
+  <!-- ============ PASAR ============ -->
+  <div class="view" id="v-pasar" hidden>
+    <div class="vhead"><div><h1>Ringkasan pasar hari ini</h1><p class="muted" id="pasarSub">Memuat data pasar…</p></div></div>
+    <section class="ihsg card">
+      <div class="ihsg-top"><div><div class="sym">IHSG · ^JKSE</div><div class="price" id="ihsgPx">—</div><div class="chg" id="ihsgChg"></div></div>
+        <div class="breadth" id="breadth"></div></div>
+      <div id="cIhsg" class="chart ihsg-chart"></div>
+    </section>
+    <section class="grid3">
+      <div class="card"><h2>Top gainers</h2><ol class="rank" id="gainers"></ol></div>
+      <div class="card"><h2>Top losers</h2><ol class="rank" id="losers"></ol></div>
+      <div class="card"><h2>Paling aktif <span class="muted small">(nilai transaksi)</span></h2><ol class="rank" id="active"></ol></div>
+    </section>
+    <section class="card">
+      <h2>Peta sektor</h2>
+      <p class="muted small">Warna menunjukkan perubahan harga hari ini. Klik kotak untuk membuka saham.</p>
+      <div id="heat" class="heat"></div>
+    </section>
+    <section class="card">
+      <h2>Pasar global, mata uang, dan komoditas</h2>
+      <div id="glob" class="glob"></div>
+    </section>
+    <p class="muted small">Daftar mencakup sekitar 60 saham IDX paling likuid, bukan seluruh bursa.</p>
+  </div>
+
+  <!-- ============ SCREENER ============ -->
+  <div class="view" id="v-screener" hidden>
+    <div class="vhead"><div><h1>Screener saham</h1><p class="muted">Saring saham IDX likuid dengan kriteria teknikal. Klik judul kolom untuk mengurutkan.</p></div></div>
+    <div class="filters">
+      <label>Strategi<select id="scPreset"></select></label>
+      <label>Sektor<select id="scSector"><option value="">Semua sektor</option></select></label>
+      <label>Cari<input id="scText" type="search" placeholder="Kode atau nama"></label>
+    </div>
+    <p class="muted small" id="scInfo">Memuat data…</p>
+    <div class="scroll card flush"><table class="tbl" id="scTable"></table></div>
+  </div>
+
+  <!-- ============ BANDINGKAN ============ -->
+  <div class="view" id="v-bandingkan" hidden>
+    <div class="vhead"><div><h1>Bandingkan saham</h1><p class="muted">Bandingkan kinerja hingga 5 saham atau indeks. Semua garis dimulai dari 0% di awal periode.</p></div></div>
+    <div class="cmp-bar">
+      <div id="cmpChips" class="chips"></div>
+      <form id="cmpForm" class="cmp-form"><input id="cmpIn" list="uniList" placeholder="Tambah kode, mis. BBRI" aria-label="Tambah saham untuk dibandingkan"><button class="btn-s" type="submit">Tambah</button></form>
+      <div class="seg" id="cmpRanges"></div>
+    </div>
+    <div class="card flush"><div id="cCmp" class="chart"></div></div>
+    <div class="scroll card flush"><table class="tbl" id="cmpTable"></table></div>
+  </div>
+
+  <!-- ============ PORTOFOLIO ============ -->
+  <div class="view" id="v-portofolio" hidden>
+    <div class="vhead"><div><h1>Portofolio &amp; alert harga</h1><p class="muted">Catat saham yang kamu miliki dan pasang alert harga. Semua data hanya tersimpan di browser ini.</p></div></div>
+    <section class="pf-sum" id="pfSum"></section>
+    <section class="card">
+      <h2>Kepemilikan</h2>
+      <form id="pfForm" class="row-form">
+        <label>Kode<input id="pfSym" list="uniList" required placeholder="BBCA"></label>
+        <label>Jumlah lot<input id="pfLot" type="number" min="1" step="1" required inputmode="numeric" placeholder="10"></label>
+        <label>Harga beli rata-rata<input id="pfAvg" type="number" min="0" step="any" required inputmode="decimal" placeholder="9000"></label>
+        <button class="btn-s" type="submit">Simpan</button>
+      </form>
+      <div class="scroll"><table class="tbl" id="pfTable"></table></div>
+      <div class="alloc" id="pfAlloc"></div>
+      <p class="muted small">1 lot = 100 lembar untuk saham IDX. Untuk saham luar negeri, isi jumlah lembar dibagi 100.</p>
+    </section>
+    <section class="card">
+      <h2>Alert harga</h2>
+      <form id="alForm" class="row-form">
+        <label>Kode<input id="alSym" list="uniList" required placeholder="TLKM"></label>
+        <label>Kondisi<select id="alDir"><option value="above">Naik ke atau di atas</option><option value="below">Turun ke atau di bawah</option></select></label>
+        <label>Harga<input id="alPx" type="number" min="0" step="any" required inputmode="decimal"></label>
+        <button class="btn-s" type="submit">Pasang alert</button>
+      </form>
+      <ul class="alerts" id="alList"></ul>
+      <p class="muted small">Alert dicek setiap data diperbarui selama halaman GetStock terbuka. <button type="button" class="linkbtn" id="notifBtn">Aktifkan notifikasi browser</button></p>
+    </section>
+  </div>
+
+  <!-- ============ SAHAM ============ -->
+  <div class="view" id="v-saham" hidden>
     <section class="quote">
       <div>
         <div class="sym" id="sym">—</div>
@@ -69,11 +158,56 @@
         <table class="stats" id="stats"></table>
       </div>
     </section>
+
+    <section class="card insight">
+      <h2>Insight GetWise</h2>
+      <p class="muted small">Ringkasan dalam bahasa sederhana dari data harga, fundamental, dan perbandingan dengan IHSG.</p>
+      <ul id="insight" class="ins-list"><li class="muted">Memuat…</li></ul>
+    </section>
+
+    <section class="grid2">
+      <div class="card">
+        <h2>Fundamental</h2>
+        <div id="fund"><p class="muted">Memuat…</p></div>
+      </div>
+      <div class="card">
+        <h2>Support &amp; resistance</h2>
+        <div id="levels"></div>
+        <p class="muted small">Dari titik balik harga 6 bulan terakhir. Level bisa ditembus; gunakan sebagai acuan, bukan kepastian.</p>
+      </div>
+    </section>
+
+    <section class="grid2">
+      <div class="card">
+        <h2>Kalkulator lot &amp; biaya</h2>
+        <form class="calc" id="lotForm" onsubmit="return false">
+          <label><span id="lotModalL">Modal (Rp)</span><input id="lotModal" type="number" min="0" step="any" value="10000000" inputmode="decimal"></label>
+          <label><span id="lotPxL">Harga per lembar</span><input id="lotPx" type="number" min="0" step="any" inputmode="decimal"></label>
+          <label>Fee beli (%)<input id="lotFeeB" type="number" min="0" step="0.01" value="0.15" inputmode="decimal"></label>
+          <label>Fee jual (%)<input id="lotFeeS" type="number" min="0" step="0.01" value="0.25" inputmode="decimal"></label>
+        </form>
+        <div id="lotOut" class="calc-out"></div>
+        <p class="muted small">Fee adalah perkiraan umum dan berbeda di tiap sekuritas. Sesuaikan dengan fee broker kamu.</p>
+      </div>
+      <div class="card">
+        <h2>Simulasi: kalau dulu beli</h2>
+        <form class="calc" id="simForm" onsubmit="return false">
+          <label><span id="simAmtL">Nominal (Rp)</span><input id="simAmt" type="number" min="0" step="any" value="10000000" inputmode="decimal"></label>
+          <label>Sejak<select id="simPer"><option value="30">1 bulan lalu</option><option value="91">3 bulan lalu</option><option value="182">6 bulan lalu</option><option value="365" selected>1 tahun lalu</option><option value="730">2 tahun lalu</option></select></label>
+        </form>
+        <div id="simOut" class="calc-out"></div>
+        <p class="muted small">Belum termasuk dividen, fee, dan pajak. Kinerja masa lalu tidak menjamin hasil di masa depan. Untuk proyeksi ke depan, coba <a href="/kalkulator-investasi/">Kalkulator Investasi GetWise</a>.</p>
+      </div>
+    </section>
+  </div>
+
   </main>
+<datalist id="uniList"></datalist>
 </div>
 
 <script src="/getstock/lwc.js"></script>
 <script src="/getstock/indicators.js"></script>
 <script src="/getstock/app.js"></script>
+<script src="/getstock/features.js"></script>
 </body>
 </html>

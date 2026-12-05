@@ -27,3 +27,5 @@ Ubah `RULES` di `finance.js` (mis. batas upah JP tiap Maret), jalankan `node tes
 - Halaman `/getstock/` berasal dari `src/getstock/` (disalin apa adanya oleh `build.py`). Tombol menuju halaman ini ada di bagian paling bawah footer semua halaman.
 - Data saham diambil oleh Worker di `worker/getstock.js` (`/api/getstock/chart`, `/quote`, `/search`) dari Yahoo Finance dan di-cache 10 detik. Halaman memperbarui data otomatis tiap 15 detik.
 - Harga IDX dari Yahoo Finance tertunda sekitar 10 menit; saham AS mendekati real-time.
+- Menu GetStock: Pasar (IHSG, top gainers/losers, paling aktif, peta sektor, pasar global), Grafik & analisis (teknikal, fundamental, Insight GetWise, support/resistance, kalkulator lot, simulasi), Screener, Bandingkan, Portofolio & alert. Daftar saham IDX ada di `UNI` pada `src/getstock/features.js`.
+- Endpoint tambahan: `/api/getstock/bulk` (maks. 10 simbol, data harian untuk screener/bandingkan) dan `/api/getstock/profile` (fundamental, cache 6 jam). Semua endpoint multi-simbol dibatasi 10 simbol agar tetap di bawah batas 50 subrequest Workers gratis.
