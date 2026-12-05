@@ -86,14 +86,47 @@ async function handleMasukan(request, env) {
   return json({ ok: true });
 }
 
+// Alamat resmi (bisa diubah lewat vars di wrangler.jsonc)
+const hosts = (env) => ({ wise: env.WISE_HOST || 'wise.getcomput.com', stock: env.STOCK_HOST || 'stock.getcomput.com' });
+const moved = (to) => new Response(null, { status: 301, headers: { location: to, 'cache-control': 'public, max-age=86400' } });
+
+async function api(request, env, ctx, url) {
+  if (url.pathname.startsWith('/api/getstock/')) return handleGetStock(request, url, ctx);
+  if (url.pathname === '/api/masukan') {
+    try { return await handleMasukan(request, env); }
+    catch (e) { console.log('error', e && e.stack); return json({ ok: false, error: 'Terjadi kesalahan. Silakan coba lagi.' }, 500); }
+  }
+  return null;
+}
+
+// stock.getcomput.com: GetStock di root; aset /getstock/* dan /static/* disajikan langsung, halaman lain dialihkan ke GetWise
+async function serveStock(request, env, url, h) {
+  const p = url.pathname;
+  if (p === '/' || p === '/index.html' || p === '/getstock' || p === '/getstock/' || p === '/getstock/index.html') {
+    if (p !== '/') return moved(`https://${h.stock}/${url.search}`);
+    return env.ASSETS.fetch(new Request(new URL('/getstock/' + url.search, url), request));
+  }
+  if (p.startsWith('/getstock/') || p.startsWith('/static/') || p === '/favicon.ico') return env.ASSETS.fetch(request);
+  if (p === '/robots.txt') return new Response(`User-agent: *\nAllow: /\n\nSitemap: https://${h.stock}/sitemap.xml\n`, { headers: { 'content-type': 'text/plain; charset=utf-8' } });
+  if (p === '/sitemap.xml') return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://${h.stock}/</loc></url></urlset>\n`, { headers: { 'content-type': 'application/xml; charset=utf-8' } });
+  return moved(`https://${h.wise}${p}${url.search}`);
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    if (url.pathname.startsWith('/api/getstock/')) return handleGetStock(request, url, ctx);
-    if (url.pathname === '/api/masukan') {
-      try { return await handleMasukan(request, env); }
-      catch (e) { console.log('error', e && e.stack); return json({ ok: false, error: 'Terjadi kesalahan. Silakan coba lagi.' }, 500); }
+    const h = hosts(env);
+    const res = await api(request, env, ctx, url);
+    if (res) return res;
+    const p = url.pathname;
+    // alamat lama *.workers.dev -> domain baru (301 permanen, aman untuk SEO)
+    if (url.hostname.endsWith('.workers.dev')) {
+      if (p === '/getstock' || p.startsWith('/getstock/')) return moved(`https://${h.stock}${p.replace(/^\/getstock\/?/, '/')}${url.search}`);
+      return moved(`https://${h.wise}${p}${url.search}`);
     }
+    if (url.hostname === h.stock) return serveStock(request, env, url, h);
+    // GetWise: halaman /getstock/ pindah ke subdomain sendiri (aset /getstock/*.js tetap disajikan)
+    if (url.hostname === h.wise && (p === '/getstock' || p === '/getstock/' || p === '/getstock/index.html')) return moved(`https://${h.stock}/${url.search}`);
     return env.ASSETS.fetch(request);
   },
 };

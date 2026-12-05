@@ -32,7 +32,9 @@ DIST = ROOT.parent / "dist"
 
 CONFIG = dict(
     name1="Get", name2="Wise",
-    base=os.environ.get("SITE_BASE", "https://getwise.id").rstrip("/"),   # ganti dengan domain Anda
+    base=os.environ.get("SITE_BASE", "https://wise.getcomput.com").rstrip("/"),   # alamat GetWise
+    stock=os.environ.get("STOCK_BASE", "https://stock.getcomput.com").rstrip("/"),   # alamat GetStock (subdomain, disajikan worker yang sama)
+    comput=os.environ.get("COMPUT_BASE", "https://getcomput.com").rstrip("/"),       # situs induk GetComput (Render)
     adsense=os.environ.get("ADSENSE", ""),          # contoh: ca-pub-7815801753925125
     ga=os.environ.get("GA_ID", ""),                 # contoh: G-XXXXXXXXXX
     gsc=os.environ.get("GSC_VERIFY", ""),           # kode verifikasi Google Search Console (meta tag)
@@ -124,7 +126,11 @@ def main():
     v = str(int(time.time()))
     # versi di URL aset GetStock supaya browser langsung memuat kode terbaru setelah deploy
     gs = DIST / "getstock" / "index.html"
-    gs.write_text(re.sub(r'(/getstock/[\w-]+\.(?:js|css))"', rf'\1?v={v}"', gs.read_text(encoding="utf-8")), encoding="utf-8")
+    html = re.sub(r'(/getstock/[\w-]+\.(?:js|css))"', rf'\1?v={v}"', gs.read_text(encoding="utf-8"))
+    # GetStock tayang di subdomain sendiri: tautan ke halaman GetWise dibuat absolut, plus alamat kanonis
+    html = re.sub(r'href="/(?!getstock/|static/)', f'href="{CONFIG["base"]}/', html)
+    html = html.replace("</head>", f'<link rel="canonical" href="{CONFIG["stock"]}/">\n</head>', 1)
+    gs.write_text(html, encoding="utf-8")
     name = CONFIG["name1"] + CONFIG["name2"]
     urls = []
 
@@ -207,7 +213,6 @@ def main():
                                                      jsonld=[], h1=t["nf_h1"], title=f"{t['nf_h1']} – {name}", description=t["nf_h1"], body=t["nf_body"])
         (DIST / PREFIX[lang].strip("/") / "404.html").write_text(html, encoding="utf-8")
 
-    urls.append("/getstock/")
     today = time.strftime("%Y-%m-%d")
     sm = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
     sm += [f"<url><loc>{CONFIG['base']}{u}</loc><lastmod>{today}</lastmod></url>" for u in urls]

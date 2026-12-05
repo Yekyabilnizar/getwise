@@ -38,3 +38,10 @@ Ubah `RULES` di `finance.js` (mis. batas upah JP tiap Maret), jalankan `node tes
 - Pita info berjalan (`src/getstock/ticker.js`) mengikuti pasar Indonesia/AS. Roda mouse menggulir halaman; zoom roda hanya aktif setelah tombol Perbesar.
 - Cloudflare Workers Builds: Deploy command produksi harus `npx wrangler deploy` (bukan `versions upload`, yang tidak menayangkan versi baru).
 - Endpoint tambahan: `/api/getstock/bulk` (maks. 10 simbol, data harian untuk screener/bandingkan) dan `/api/getstock/profile` (fundamental, cache 6 jam). Semua endpoint multi-simbol dibatasi 10 simbol agar tetap di bawah batas 50 subrequest Workers gratis.
+
+## Domain getcomput.com (wise. dan stock.)
+- GetWise tayang di `https://wise.getcomput.com`, GetStock di `https://stock.getcomput.com` (Worker yang sama; diatur di `routes` pada `wrangler.jsonc`). Zona DNS getcomput.com harus aktif di Cloudflare sebelum deploy, kalau tidak deploy gagal.
+- `worker/index.js` mengalihkan (301) semua alamat lama `*.workers.dev` ke domain baru: `/getstock/...` ke `stock.getcomput.com`, sisanya ke `wise.getcomput.com`. `wise.getcomput.com/getstock/` juga dialihkan ke `stock.getcomput.com`.
+- Di stock., halaman lain selain GetStock dialihkan ke wise.; `robots.txt` dan `sitemap.xml` stock. dibuat oleh Worker.
+- Variabel build: `SITE_BASE` (GetWise), `STOCK_BASE`, `COMPUT_BASE`. Footer semua halaman menautkan ketiga situs.
+- Deploy lewat GitHub Actions (`.github/workflows/deploy.yml`). Setelah workflow berjalan, putuskan sambungan Git di Cloudflare Workers Builds supaya tidak deploy dua kali.

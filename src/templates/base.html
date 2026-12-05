@@ -42,7 +42,8 @@
     <div><h4>{{ t.foot_guides }}</h4>{% for a in foot_articles %}<a href="{{ a.url }}">{{ a.h1 }}</a>{% endfor %}<a href="{{ guides_url }}"><b>{{ t.foot_all_guides }}</b></a></div>
     <div><h4>{{ t.foot_site }}</h4><a href="{{ purl.tentang }}">{{ t.about_us }}</a><a href="{{ purl.kontak }}">{{ t.contact }}</a><a href="{{ purl.masukan }}">{{ t.send_feedback }}</a><a href="{{ purl.privasi }}">{{ t.privacy|safe }}</a><a href="{{ purl.syarat }}">{{ t.terms|safe }}</a></div>
   </div>
-  <div class="stock-cta"><div><b>📈 {{ t.stock_h }}</b><span>{{ t.stock_p }}</span></div><a class="btn gold" href="/getstock/">{{ t.stock_b }}</a></div>
+  <div class="stock-cta"><div><b>📈 {{ t.stock_h }}</b><span>{{ t.stock_p }}</span></div><a class="btn gold" href="{{ cfg.stock }}/">{{ t.stock_b }}</a></div>
+  <p class="fnote fam">{{ t.family }} <a href="{{ cfg.comput }}/">GetComput</a> · <a href="{{ cfg.base }}/">GetWise</a> · <a href="{{ cfg.stock }}/">GetStock</a></p>
   <p class="fnote">{{ t.foot_note }} {{ rules_updated }}. © 2026 {{ cfg.name1 }}{{ cfg.name2 }}.</p>
 </div></footer>
 <button class="totop" id="totop" aria-label="{{ t.totop }}">↑</button>
