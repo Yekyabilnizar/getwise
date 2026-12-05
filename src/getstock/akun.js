@@ -120,8 +120,10 @@ async function startTg() {
   if (busy) return; busy = true; render();
   try {
     const j = await call('/tg/start', { method: 'POST' });
-    const w = window.open(j.url, '_blank', 'noopener');
-    tgPoll = { code: j.code, url: j.url, until: Date.now() + j.expiresIn * 1000, opened: !!w };
+    // jangan pakai window.open: fungsi open() di app.js (deklarasi di dalam blok) menimpa window.open dan membuka kode saham
+    const link = Object.assign(document.createElement('a'), { href: j.url, target: '_blank', rel: 'noopener' });
+    document.body.appendChild(link); link.click(); link.remove();
+    tgPoll = { code: j.code, url: j.url, until: Date.now() + j.expiresIn * 1000 };
     pollTg();
   } catch (e) { toast(e.message); }
   busy = false; render();
