@@ -129,7 +129,7 @@ function show(v, fromOpen) {
   document.body.dataset.view = v;
   if (v !== prev) window.scrollTo(0, 0);
   if (v === 'pasar') loadPasar();
-  if (v === 'screener') loadScreener();
+  if (v === 'screener' && G.loadScreener) G.loadScreener();
   if (v === 'bandingkan') loadCmp();
   if (v === 'portofolio') refreshPf();
   if (v === 'saham') {
@@ -219,81 +219,7 @@ function drawIhsg(d, q) {
   ihsgChart.timeScale().fitContent();
 }
 
-/* ======================= SCREENER ======================= */
-const PRESETS = [
-  ['semua', 'Semua saham', () => true],
-  ['uptrend', 'Uptrend kuat (harga > MA50 > MA200)', r => r.ma50 && r.ma200 && r.price > r.ma50 && r.ma50 > r.ma200],
-  ['golden', 'Golden cross baru (20 hari terakhir)', r => r.golden],
-  ['high', 'Dekat harga tertinggi 52 minggu (≤ 5%)', r => r.dHigh != null && r.dHigh >= -5],
-  ['vol', 'Lonjakan volume (≥ 2x rata-rata 20 hari)', r => r.volX >= 2],
-  ['oversold', 'Jenuh jual (RSI < 30)', r => r.rsi != null && r.rsi < 30],
-  ['overbought', 'Jenuh beli (RSI > 70)', r => r.rsi != null && r.rsi > 70],
-  ['drop', 'Turun dalam (≥ 30% dari puncak 52 minggu)', r => r.dHigh != null && r.dHigh <= -30],
-  ['downtrend', 'Downtrend (harga < MA50 < MA200)', r => r.ma50 && r.ma200 && r.price < r.ma50 && r.ma50 < r.ma200],
-];
-const COLS = [
-  ['code', 'Kode'], ['sector', 'Sektor'], ['price', 'Harga', 1], ['d1', '1H', 1], ['m1', '1B', 1], ['m3', '3B', 1], ['ytd', 'YTD', 1],
-  ['rsi', 'RSI', 1], ['trend', 'Tren'], ['dHigh', 'Vs puncak 52M', 1], ['volX', 'Vol/rata²', 1],
-];
-let scRows = null, scAt = 0, scSort = ['d1', -1], scLoading = false, scMk = null;
-$('scPreset').innerHTML = PRESETS.map(p => `<option value="${p[0]}">${esc(p[1])}</option>`).join('');
-const fillSectors = () => { $('scSector').innerHTML = '<option value="">Semua sektor</option>' + sectorsOf(mk().uni).map(s => `<option>${esc(s)}</option>`).join(''); };
-fillSectors();
-$('scPreset').value = store.get('scPreset', 'semua');
-['scPreset', 'scSector', 'scText'].forEach(id => $(id).addEventListener('input', () => { if (id === 'scPreset') store.set('scPreset', $(id).value); renderScreener(); }));
-$('scTable').addEventListener('click', e => {
-  const th = e.target.closest('th[data-k]');
-  if (th) { const k = th.dataset.k; scSort = [k, scSort[0] === k ? -scSort[1] : (k === 'code' || k === 'sector' || k === 'trend' ? 1 : -1)]; renderScreener(); return; }
-  const tr = e.target.closest('tr[data-s]'); if (tr) G.open(tr.dataset.s);
-});
-function metrics(it) {
-  const c = it.c, v = it.v, n = c.length, price = it.price ?? c[n - 1];
-  const back = k => (n > k ? c[n - 1 - k] : null);
-  const ma50a = Ind.sma(c, 50), ma200a = Ind.sma(c, 200);
-  const ma50 = ma50a[n - 1], ma200 = ma200a[n - 1];
-  let golden = false;
-  for (let i = Math.max(1, n - 20); i < n; i++) if (ma50a[i - 1] != null && ma200a[i - 1] != null && ma50a[i - 1] <= ma200a[i - 1] && ma50a[i] > ma200a[i]) golden = true;
-  const y = new Date().getFullYear();
-  const yi = it.t.findIndex(t => new Date(t * 1000).getFullYear() === y);
-  const ytdBase = yi > 0 ? c[yi - 1] : yi === 0 ? c[0] : null;
-  const hi = Math.max(...c.slice(-252));
-  const avgV = sum(v.slice(-21, -1)) / Math.max(1, v.slice(-21, -1).length);
-  const trend = ma50 && ma200 ? (price > ma50 && ma50 > ma200 ? 'Naik' : price < ma50 && ma50 < ma200 ? 'Turun' : 'Campuran') : '—';
-  return {
-    s: it.symbol, code: short(it.symbol), name: INFO[it.symbol]?.name || it.name, sector: INFO[it.symbol]?.sector || '', price, cur: it.currency,
-    d1: pct(price, back(1)), m1: pct(price, back(21)), m3: pct(price, back(63)), ytd: pct(price, ytdBase),
-    rsi: Ind.rsi(c, 14)[n - 1], ma50, ma200, golden, trend, dHigh: pct(price, hi), volX: avgV ? v[n - 1] / avgV : null,
-  };
-}
-async function loadScreener() {
-  if (scLoading) return;
-  const m = G.state.market;
-  if (scRows && scMk === m && Date.now() - scAt < 300000) return renderScreener();
-  scLoading = true; scRows = null; $('scTable').innerHTML = '';
-  const uni = mk().uni;
-  $('scInfo').textContent = 'Memuat data 1 tahun untuk ' + uni.length + ' saham…';
-  const items = await bulk(uni, '1y', (d, t) => { $('scInfo').textContent = `Memuat data… ${d}/${t} saham`; });
-  scRows = items.map(metrics); scAt = Date.now(); scLoading = false; scMk = m;
-  if (m !== G.state.market) return loadScreener();
-  renderScreener();
-}
-function renderScreener() {
-  if (!scRows) return;
-  const p = PRESETS.find(x => x[0] === $('scPreset').value) || PRESETS[0];
-  const sec = $('scSector').value, q = $('scText').value.trim().toLowerCase();
-  const [k, d] = scSort;
-  const rows = scRows.filter(r => p[2](r) && (!sec || r.sector === sec) && (!q || r.code.toLowerCase().includes(q) || (r.name || '').toLowerCase().includes(q)))
-    .sort((a, b) => { const x = a[k], y = b[k]; if (x == null) return 1; if (y == null) return -1; return typeof x === 'string' ? d * x.localeCompare(y) : d * (x - y); });
-  $('scInfo').textContent = `${rows.length} dari ${scRows.length} saham cocok · data harian, diperbarui tiap 5 menit`;
-  const pc = v => `<td class="n ${cls(v)}">${fmtPct(v)}</td>`;
-  $('scTable').innerHTML = `<thead><tr>${COLS.map(c => `<th data-k="${c[0]}" class="${c[2] ? 'n' : ''}" aria-sort="${k === c[0] ? (d > 0 ? 'ascending' : 'descending') : 'none'}">${c[1]}${k === c[0] ? (d > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead><tbody>${
-    rows.map(r => `<tr data-s="${esc(r.s)}" tabindex="0"><td><b>${esc(r.code)}</b><span class="nm">${esc(r.name)}</span></td><td class="sec">${esc(r.sector)}</td>
-      <td class="n">${fmtNum(r.price, r.cur)}</td>${pc(r.d1)}${pc(r.m1)}${pc(r.m3)}${pc(r.ytd)}
-      <td class="n ${r.rsi > 70 ? 'dn' : r.rsi < 30 ? 'up' : ''}">${fmtNum(r.rsi, '', 0)}</td>
-      <td><span class="t ${r.trend === 'Naik' ? 'pos' : r.trend === 'Turun' ? 'neg' : 'neu'}">${r.trend}${r.golden ? ' ✦' : ''}</span></td>
-      ${pc(r.dHigh)}<td class="n ${r.volX >= 2 ? 'up' : ''}">${r.volX == null ? '—' : fmtNum(r.volX, '', 1) + 'x'}</td></tr>`).join('') || `<tr><td colspan="${COLS.length}" class="muted">Tidak ada saham yang cocok dengan filter ini.</td></tr>`}</tbody>`;
-}
-$('scTable').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.s) G.open(e.target.dataset.s); });
+/* Screener ada di screener.js */
 
 /* ======================= BANDINGKAN ======================= */
 const CMP_COLORS = ['#E8A90C', '#3b82f6', '#22c55e', '#f472b6', '#a78bfa'];
@@ -599,10 +525,10 @@ function calcSim() {
 
 /* ---------- ganti pasar ---------- */
 G.onMarket = m => {
-  fillUni(); fillSectors(); pasarAt = 0;
+  fillUni(); pasarAt = 0;
   cmpList = store.get(cmpKey(), mk().cmp);
   if (G.view === 'pasar') loadPasar(true);
-  if (G.view === 'screener') loadScreener();
+  if (G.scMarket) G.scMarket();
   if (G.view === 'bandingkan') loadCmp();
 };
 
@@ -614,6 +540,7 @@ G.tick = () => {
   if (G.view === 'portofolio' || alerts.some(a => a.on) || (pf.length && tickN % 4 === 0)) refreshPf();
 };
 
+Object.assign(G, { bulk, sectorsOf, short, pct, sum, API });
 route();
 refreshPf();
 }
