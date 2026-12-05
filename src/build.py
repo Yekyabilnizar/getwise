@@ -122,6 +122,9 @@ def main():
     shutil.copy(ROOT / "static/img/favicon.ico", DIST / "favicon.ico")
     shutil.copytree(ROOT / "getstock", DIST / "getstock")   # dashboard saham GetStock (data lewat worker/getstock.js)
     v = str(int(time.time()))
+    # versi di URL aset GetStock supaya browser langsung memuat kode terbaru setelah deploy
+    gs = DIST / "getstock" / "index.html"
+    gs.write_text(re.sub(r'(/getstock/[\w-]+\.(?:js|css))"', rf'\1?v={v}"', gs.read_text(encoding="utf-8")), encoding="utf-8")
     name = CONFIG["name1"] + CONFIG["name2"]
     urls = []
 
