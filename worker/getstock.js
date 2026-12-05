@@ -1,3 +1,4 @@
+import { corpEvents, news } from './stockextra.js';
 /**
  * GetStock – API data saham untuk halaman /getstock/.
  * Meneruskan data Yahoo Finance dari sisi server (browser tidak bisa memanggil Yahoo langsung karena CORS),
@@ -8,21 +9,23 @@
  *   GET /api/getstock/search?q=telkom
  *   GET /api/getstock/bulk?symbols=BBCA.JK,BBRI.JK&range=1y   (maks. 10 simbol: harga penutupan & volume harian, untuk screener/bandingkan)
  *   GET /api/getstock/profile?symbol=BBCA.JK                  (fundamental & profil perusahaan; di-cache 6 jam)
+ *   GET /api/getstock/events?symbols=BBCA.JK,TLKM.JK           (maks. 5: dividen, stock split, jadwal ex-date & laporan keuangan)
+ *   GET /api/getstock/news?symbol=BBCA.JK&name=Bank%20Central%20Asia  (berita terbaru + nada positif/negatif)
  *
  * Batas Workers gratis: 50 subrequest per permintaan. Tiap simbol memakai maks. 3 (cache match, fetch, cache put),
  * jadi endpoint multi-simbol dibatasi 10 simbol; halaman memecah daftar panjang menjadi beberapa permintaan.
  */
 const YF = 'https://query1.finance.yahoo.com';
-const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36';
+export const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36';
 const TTL = 10; // detik
 const MAX_SYMBOLS = 10;
 const RANGES = new Set(['1d', '5d', '1mo', '3mo', '6mo', '1y', '2y', '5y', '10y', 'ytd', 'max']);
 const INTERVALS = new Set(['1m', '2m', '5m', '15m', '30m', '60m', '90m', '1h', '1d', '5d', '1wk', '1mo']);
-const SYM = /^[A-Za-z0-9.^=\-]{1,20}$/;
+export const SYM = /^[A-Za-z0-9.^=\-]{1,20}$/;
 
-const err = (message, status) => Object.assign(new Error(message), { status });
+export const err = (message, status) => Object.assign(new Error(message), { status });
 
-async function yahoo(path, ctx, ttl = TTL) {
+export async function yahoo(path, ctx, ttl = TTL) {
   const url = YF + path;
   const cache = typeof caches !== 'undefined' ? caches.default : null;
   const key = new Request(url);
@@ -81,6 +84,9 @@ export async function chart(symbol, range, interval, ctx, ttl) {
     range, interval,
     fetchedAt: Date.now(),
     candles,
+    // aksi korporasi historis dari Yahoo (dividen tunai & stock split)
+    dividends: Object.values(res.events?.dividends || {}).map(d => ({ date: d.date, amount: d.amount })).sort((a, b) => a.date - b.date),
+    splits: Object.values(res.events?.splits || {}).map(d => ({ date: d.date, num: d.numerator, den: d.denominator, ratio: d.splitRatio || `${d.numerator}:${d.denominator}` })).sort((a, b) => a.date - b.date),
   };
 }
 
@@ -161,9 +167,9 @@ const raw = v => (v && typeof v === 'object' ? (v.raw ?? null) : v ?? null);
 export async function profile(symbol, ctx) {
   symbol = checkSymbol(symbol);
   const cache = typeof caches !== 'undefined' ? caches.default : null;
-  const key = new Request(`https://getstock.cache/profile/${encodeURIComponent(symbol)}`);
+  const key = new Request(`https://getstock.cache/profile2/${encodeURIComponent(symbol)}`);
   if (cache) { const hit = await cache.match(key); if (hit) return hit.json(); }
-  const modules = 'summaryDetail,defaultKeyStatistics,financialData,assetProfile,price';
+  const modules = 'summaryDetail,defaultKeyStatistics,financialData,assetProfile,price,calendarEvents';
   let j;
   for (let attempt = 0; attempt < 2; attempt++) {
     const ses = await yahooSession(attempt > 0);
@@ -177,7 +183,7 @@ export async function profile(symbol, ctx) {
   }
   const res = j && j.quoteSummary && j.quoteSummary.result && j.quoteSummary.result[0];
   if (!res) throw err('Data fundamental belum tersedia', 502);
-  const sd = res.summaryDetail || {}, ks = res.defaultKeyStatistics || {}, fd = res.financialData || {}, ap = res.assetProfile || {}, pr = res.price || {};
+  const ce = res.calendarEvents || {}, sd = res.summaryDetail || {}, ks = res.defaultKeyStatistics || {}, fd = res.financialData || {}, ap = res.assetProfile || {}, pr = res.price || {};
   const data = {
     symbol, name: pr.longName || pr.shortName || symbol, currency: pr.currency || sd.currency || '',
     sector: ap.sector || '', industry: ap.industry || '', website: ap.website || '', employees: ap.fullTimeEmployees ?? null,
@@ -187,7 +193,12 @@ export async function profile(symbol, ctx) {
     dividendYield: raw(sd.dividendYield) ?? raw(sd.trailingAnnualDividendYield), payoutRatio: raw(sd.payoutRatio), beta: raw(sd.beta),
     roe: raw(fd.returnOnEquity), roa: raw(fd.returnOnAssets), der: raw(fd.debtToEquity), npm: raw(fd.profitMargins),
     revenue: raw(fd.totalRevenue), revenueGrowth: raw(fd.revenueGrowth), earningsGrowth: raw(fd.earningsGrowth),
-    avgVolume: raw(sd.averageVolume), fetchedAt: Date.now(),
+    avgVolume: raw(sd.averageVolume),
+    // jadwal mendatang (detik Unix): tanggal ex-dividen, pembayaran dividen, dan rilis laporan keuangan
+    exDividendDate: raw(ce.exDividendDate) ?? raw(sd.exDividendDate), dividendDate: raw(ce.dividendDate),
+    dividendRate: raw(sd.dividendRate) ?? raw(sd.trailingAnnualDividendRate),
+    earningsDates: ((ce.earnings && ce.earnings.earningsDate) || []).map(raw).filter(Boolean),
+    fetchedAt: Date.now(),
   };
   if (cache) {
     const p = cache.put(key, new Response(JSON.stringify(data), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=21600' } }));
@@ -226,6 +237,8 @@ export async function handleGetStock(request, url, ctx) {
       case '/api/getstock/bulk': return send(await bulk((p.get('symbols') || '').split(','), p.get('range'), ctx));
       case '/api/getstock/profile': return send(await profile(p.get('symbol'), ctx));
       case '/api/getstock/fundamentals': return send(await fundamentals((p.get('symbols') || '').split(','), ctx));
+      case '/api/getstock/events': return send(await corpEvents((p.get('symbols') || '').split(','), ctx));
+      case '/api/getstock/news': return send(await news(p.get('symbol'), p.get('name'), ctx));
       default: return send({ error: 'Tidak ditemukan.' }, 404);
     }
   } catch (e) {

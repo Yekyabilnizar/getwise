@@ -35,7 +35,7 @@ const INDS = [
   { k: 'bb', label: 'Bollinger', color: '#64748b', on: false },
 ];
 
-const ROUTES = ['pasar', 'saham', 'multi', 'screener', 'prediksi', 'bandingkan', 'portofolio'];
+const ROUTES = ['pasar', 'saham', 'multi', 'screener', 'prediksi', 'backtest', 'bandingkan', 'korelasi', 'kalender', 'portofolio'];
 const hashSym = () => { const h = decodeURIComponent(location.hash.slice(1)); return h && !ROUTES.includes(h) ? h : ''; };
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },

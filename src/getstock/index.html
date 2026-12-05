@@ -38,7 +38,10 @@
   <a href="#multi" data-v="multi">Multi grafik</a>
   <a href="#screener" data-v="screener">Screener</a>
   <a href="#prediksi" data-v="prediksi">Prediksi</a>
+  <a href="#backtest" data-v="backtest">Backtest</a>
   <a href="#bandingkan" data-v="bandingkan">Bandingkan</a>
+  <a href="#korelasi" data-v="korelasi">Korelasi &amp; sektor</a>
+  <a href="#kalender" data-v="kalender">Kalender</a>
   <a href="#portofolio" data-v="portofolio">Portofolio &amp; alert</a>
 </nav>
 <div class="ticker" id="ticker" aria-label="Info pasar berjalan" hidden><div class="tk-lab"><b>Info pasar</b></div><div class="tk-track"><div class="tk-list"></div></div></div>
@@ -151,6 +154,66 @@
     <div class="pd-warn"><b>Penting:</b> prediksi ini dihitung otomatis dari pola harga masa lalu dan <b>bukan saran investasi</b>. Harga saham dipengaruhi berita, laporan keuangan, dan sentimen yang tidak bisa ditangkap model. Gunakan sebagai salah satu bahan pertimbangan, perhatikan rentang ketidakpastiannya, dan selalu kelola risiko.</div>
   </div>
 
+  <!-- ============ BACKTEST ============ -->
+  <div class="view" id="v-backtest" hidden>
+    <div class="vhead"><div><h1>Backtest strategi</h1><p class="muted">Uji aturan beli/jual pada data historis: apakah strategi ini lebih baik daripada sekadar beli lalu tahan?</p></div></div>
+    <div class="card bt-ctl">
+      <form id="btForm" class="cmp-form"><input id="btSym" list="uniList" placeholder="Kode saham, mis. BBCA" aria-label="Kode saham"><button class="btn-s" type="submit">Uji</button></form>
+      <label class="pd-m">Strategi<select id="btStrat"></select></label>
+      <div class="seg" id="btPeriod" role="group" aria-label="Periode data"></div>
+      <div class="bt-params" id="btParams"></div>
+      <div class="bt-params"><label>Stop loss (%)<input type="number" id="btStop" min="0" step="any" placeholder="tidak dipakai"></label><label>Take profit (%)<input type="number" id="btTake" min="0" step="any" placeholder="tidak dipakai"></label></div>
+      <p class="muted small bt-desc"><span id="btDesc"></span> <button type="button" class="linkbtn" id="btReset">Kembalikan parameter bawaan</button></p>
+    </div>
+    <div class="pf-sum bt-kpi" id="btKpi"></div>
+    <div class="card flush pd-chart">
+      <div class="pd-ch-head"><b id="btTitle">Memuat…</b><span class="muted small" id="btInfo"></span></div>
+      <div id="cBtPx" class="chart bt-px"></div>
+      <div class="pd-ch-head"><b>Pertumbuhan modal</b><span class="muted small"><i class="lg-sw" style="background:#E8A90C"></i>Strategi <i class="lg-sw" style="background:#3b82f6"></i>Beli &amp; tahan</span></div>
+      <div id="cBtEq" class="chart bt-eq"></div>
+    </div>
+    <p class="bt-sum" id="btSum"></p>
+    <div class="card"><h2>Daftar transaksi</h2><p class="muted small">B = beli, S = jual karena sinyal, SL = stop loss, TP = take profit. Beli/jual dieksekusi di harga pembukaan hari berikutnya setelah sinyal.</p><div class="scroll"><table class="tbl" id="btTrades"></table></div></div>
+    <div class="pd-warn"><b>Penting:</b> hasil masa lalu <b>tidak menjamin</b> hasil di masa depan. Backtest belum memperhitungkan slippage, batas auto reject, dividen, dan pajak, serta mudah "terlalu pas" dengan data lama jika parameter terus diutak-atik. Bukan saran investasi.</div>
+  </div>
+
+  <!-- ============ KORELASI & SEKTOR ============ -->
+  <div class="view" id="v-korelasi" hidden>
+    <div class="vhead"><div><h1>Korelasi &amp; rotasi sektor</h1><p class="muted">Lihat saham mana yang bergerak bersama (penting untuk diversifikasi) dan sektor mana yang sedang memimpin pasar.</p></div></div>
+    <section class="card">
+      <h2>Heatmap korelasi</h2>
+      <div class="kr-ctl">
+        <label class="pd-m">Saham<select id="krSrc"><option value="watch">Watchlist saya</option><option value="sector">2 saham dari tiap sektor</option><option value="custom">Pilih sendiri…</option></select></label>
+        <input id="krCustom" placeholder="Kode dipisah koma, mis. BBCA, TLKM, ANTM" aria-label="Kode saham untuk korelasi" hidden>
+        <div class="seg" id="krRange" role="group" aria-label="Periode"><button type="button" data-r="3mo">3 bln</button><button type="button" data-r="6mo">6 bln</button><button type="button" data-r="1y">1 thn</button></div>
+      </div>
+      <div class="scroll" id="krHeat"></div>
+      <div class="kr-pairs" id="krPairs"></div>
+    </section>
+    <section class="card">
+      <h2>Rotasi sektor</h2>
+      <div class="kr-rot"><div id="krRot" class="kr-rrg"></div><div class="scroll"><table class="tbl" id="krRotTable"></table></div></div>
+      <p class="muted small" id="krRotNote"></p>
+    </section>
+  </div>
+
+  <!-- ============ KALENDER ============ -->
+  <div class="view" id="v-kalender" hidden>
+    <div class="vhead"><div><h1>Kalender aksi korporasi</h1><p class="muted">Jadwal ex-dividen, pembayaran dividen, laporan keuangan, dan stock split saham pilihan.</p></div></div>
+    <div class="kd-ctl">
+      <div class="seg" id="kdMode" role="group" aria-label="Waktu"><button type="button" data-m="next" aria-pressed="true">Mendatang</button><button type="button" data-m="past" aria-pressed="false">Riwayat</button></div>
+      <label class="pd-m">Jenis<select id="kdType"><option value="all">Semua</option><option value="div">Dividen</option><option value="earn">Laporan keuangan</option><option value="split">Stock split</option></select></label>
+      <input id="kdQ" class="kd-q" placeholder="Cari kode atau nama" aria-label="Cari saham di kalender">
+    </div>
+    <p class="muted small" id="kdInfo"></p>
+    <p class="small kd-tip">💡 Untuk mendapat dividen, saham harus sudah dibeli paling lambat <b>sehari sebelum tanggal ex-dividen</b> (pada tanggal cum).</p>
+    <div class="kd-grid">
+      <section class="card" id="kdList"></section>
+      <aside class="card"><h2>Dividen terbesar 12 bulan</h2><p class="muted small">Total dividen tunai 12 bulan terakhir dibanding harga sekarang.</p><div class="scroll"><table class="tbl" id="kdTop"></table></div></aside>
+    </div>
+    <div class="pd-warn"><b>RUPS dan IPO baru</b> belum tersedia dari sumber data gratis yang kami pakai. Cek jadwalnya di <a href="https://www.idx.co.id/id/perusahaan-tercatat/aktivitas-pencatatan" target="_blank" rel="noopener">IDX – Aktivitas pencatatan</a>, <a href="https://e-ipo.co.id" target="_blank" rel="noopener">e-IPO</a> (IPO Indonesia), atau <a href="https://www.nasdaq.com/market-activity/ipos" target="_blank" rel="noopener">Nasdaq IPO calendar</a> (AS). Tanggal dari Yahoo Finance bisa berbeda dengan pengumuman resmi emiten; selalu cek keterbukaan informasi di IDX.</div>
+  </div>
+
   <!-- ============ BANDINGKAN ============ -->
   <div class="view" id="v-bandingkan" hidden>
     <div class="vhead"><div><h1>Bandingkan saham</h1><p class="muted">Bandingkan kinerja hingga 5 saham atau indeks. Semua garis dimulai dari 0% di awal periode.</p></div></div>
@@ -247,6 +310,13 @@
       <ul id="insight" class="ins-list"><li class="muted">Memuat…</li></ul>
     </section>
 
+    <section class="card news">
+      <h2>Berita &amp; sentimen</h2>
+      <p class="muted small">Judul berita 30 hari terakhir dari Google News &amp; Yahoo Finance. Nada positif/negatif ditebak otomatis dari kata-kata di judul, jadi bisa keliru; baca beritanya sebelum mengambil keputusan.</p>
+      <div id="nwSum"></div>
+      <ul id="nwList" class="nw-list"><li class="muted">Memuat…</li></ul>
+    </section>
+
     <section class="grid2">
       <div class="card">
         <h2>Fundamental</h2>
@@ -296,6 +366,11 @@
 <script src="/getstock/forecast.js"></script>
 <script src="/getstock/prediksi.js"></script>
 <script src="/getstock/multi.js"></script>
+<script src="/getstock/strategi.js"></script>
+<script src="/getstock/backtest.js"></script>
+<script src="/getstock/korelasi.js"></script>
+<script src="/getstock/kalender.js"></script>
+<script src="/getstock/berita.js"></script>
 <script src="/getstock/draw.js"></script>
 <script src="/getstock/ticker.js"></script>
 </body>
