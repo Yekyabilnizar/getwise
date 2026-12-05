@@ -8,7 +8,7 @@ const $ = id => document.getElementById(id);
 const API = '/api/getstock';
 
 /* ---------- daftar saham IDX likuid (kode, nama, sektor) ---------- */
-const UNI = [
+const UNI_ID = [
   ['BBCA', 'Bank Central Asia', 'Keuangan'], ['BBRI', 'Bank Rakyat Indonesia', 'Keuangan'], ['BMRI', 'Bank Mandiri', 'Keuangan'],
   ['BBNI', 'Bank Negara Indonesia', 'Keuangan'], ['BRIS', 'Bank Syariah Indonesia', 'Keuangan'], ['BBTN', 'Bank Tabungan Negara', 'Keuangan'],
   ['ARTO', 'Bank Jago', 'Keuangan'], ['BNGA', 'Bank CIMB Niaga', 'Keuangan'],
@@ -30,18 +30,42 @@ const UNI = [
   ['GOTO', 'GoTo Gojek Tokopedia', 'Teknologi'], ['BUKA', 'Bukalapak', 'Teknologi'], ['EMTK', 'Elang Mahkota Teknologi', 'Teknologi'],
   ['BSDE', 'Bumi Serpong Damai', 'Properti'], ['CTRA', 'Ciputra Development', 'Properti'], ['PWON', 'Pakuwon Jati', 'Properti'], ['SMRA', 'Summarecon Agung', 'Properti'],
 ];
-const SECTORS = [...new Set(UNI.map(u => u[2]))];
-const INFO = Object.fromEntries(UNI.map(u => [u[0] + '.JK', { code: u[0], name: u[1], sector: u[2] }]));
-const UNI_SYMS = UNI.map(u => u[0] + '.JK');
-const GLOBAL = [
-  ['^JKLQ45', 'LQ45'], ['^GSPC', 'S&P 500'], ['^IXIC', 'Nasdaq'], ['^DJI', 'Dow Jones'], ['^N225', 'Nikkei 225'], ['^HSI', 'Hang Seng'],
-  ['^STI', 'Straits Times'], ['IDR=X', 'USD/IDR'], ['GC=F', 'Emas (USD/oz)'], ['CL=F', 'Minyak WTI (USD)'], ['BTC-USD', 'Bitcoin (USD)'],
+/* ---------- saham AS berkapitalisasi besar ---------- */
+const UNI_US = [
+  ['AAPL', 'Apple', 'Teknologi'], ['MSFT', 'Microsoft', 'Teknologi'], ['NVDA', 'NVIDIA', 'Teknologi'], ['AVGO', 'Broadcom', 'Teknologi'],
+  ['ORCL', 'Oracle', 'Teknologi'], ['CRM', 'Salesforce', 'Teknologi'], ['ADBE', 'Adobe', 'Teknologi'], ['AMD', 'AMD', 'Teknologi'],
+  ['INTC', 'Intel', 'Teknologi'], ['CSCO', 'Cisco', 'Teknologi'], ['QCOM', 'Qualcomm', 'Teknologi'],
+  ['GOOGL', 'Alphabet (Google)', 'Komunikasi'], ['META', 'Meta Platforms', 'Komunikasi'], ['NFLX', 'Netflix', 'Komunikasi'], ['DIS', 'Walt Disney', 'Komunikasi'],
+  ['T', 'AT&T', 'Komunikasi'], ['VZ', 'Verizon', 'Komunikasi'],
+  ['AMZN', 'Amazon', 'Konsumen non-primer'], ['TSLA', 'Tesla', 'Konsumen non-primer'], ['HD', 'Home Depot', 'Konsumen non-primer'],
+  ['MCD', "McDonald's", 'Konsumen non-primer'], ['NKE', 'Nike', 'Konsumen non-primer'], ['SBUX', 'Starbucks', 'Konsumen non-primer'],
+  ['WMT', 'Walmart', 'Konsumen primer'], ['COST', 'Costco', 'Konsumen primer'], ['PG', 'Procter & Gamble', 'Konsumen primer'],
+  ['KO', 'Coca-Cola', 'Konsumen primer'], ['PEP', 'PepsiCo', 'Konsumen primer'],
+  ['JPM', 'JPMorgan Chase', 'Keuangan'], ['BAC', 'Bank of America', 'Keuangan'], ['WFC', 'Wells Fargo', 'Keuangan'], ['GS', 'Goldman Sachs', 'Keuangan'],
+  ['MS', 'Morgan Stanley', 'Keuangan'], ['V', 'Visa', 'Keuangan'], ['MA', 'Mastercard', 'Keuangan'], ['BRK-B', 'Berkshire Hathaway', 'Keuangan'],
+  ['LLY', 'Eli Lilly', 'Kesehatan'], ['UNH', 'UnitedHealth', 'Kesehatan'], ['JNJ', 'Johnson & Johnson', 'Kesehatan'], ['MRK', 'Merck', 'Kesehatan'],
+  ['ABBV', 'AbbVie', 'Kesehatan'], ['PFE', 'Pfizer', 'Kesehatan'],
+  ['XOM', 'Exxon Mobil', 'Energi'], ['CVX', 'Chevron', 'Energi'], ['COP', 'ConocoPhillips', 'Energi'],
+  ['CAT', 'Caterpillar', 'Perindustrian'], ['GE', 'GE Aerospace', 'Perindustrian'], ['BA', 'Boeing', 'Perindustrian'], ['HON', 'Honeywell', 'Perindustrian'], ['UPS', 'UPS', 'Perindustrian'],
+  ['LIN', 'Linde', 'Barang baku'], ['NEE', 'NextEra Energy', 'Utilitas'], ['DUK', 'Duke Energy', 'Utilitas'],
 ];
+const INFO = Object.fromEntries([...UNI_ID.map(u => [u[0] + '.JK', { code: u[0], name: u[1], sector: u[2] }]), ...UNI_US.map(u => [u[0], { code: u[0], name: u[1], sector: u[2] }])]);
+const MK = {
+  id: { uni: UNI_ID.map(u => u[0] + '.JK'), idx: '^JKSE', idxName: 'IHSG', idxLong: 'Indeks Harga Saham Gabungan', label: 'Indonesia', cur: 'IDR', cmp: ['BBCA.JK', 'BBRI.JK', 'BMRI.JK', '^JKSE'],
+    global: [['^JKLQ45', 'LQ45'], ['^GSPC', 'S&P 500'], ['^IXIC', 'Nasdaq'], ['^N225', 'Nikkei 225'], ['^HSI', 'Hang Seng'], ['^STI', 'Straits Times'], ['IDR=X', 'USD/IDR'], ['GC=F', 'Emas (USD/oz)'], ['CL=F', 'Minyak WTI (USD)'], ['BTC-USD', 'Bitcoin (USD)']] },
+  us: { uni: UNI_US.map(u => u[0]), idx: '^GSPC', idxName: 'S&P 500', idxLong: 'Indeks S&P 500', label: 'Amerika', cur: 'USD', cmp: ['AAPL', 'MSFT', 'NVDA', '^GSPC'],
+    global: [['^IXIC', 'Nasdaq Composite'], ['^DJI', 'Dow Jones'], ['^RUT', 'Russell 2000'], ['^VIX', 'VIX (indeks ketakutan)'], ['^TNX', 'Imbal hasil obligasi 10 thn (%)'], ['DX-Y.NYB', 'Indeks dolar AS'], ['IDR=X', 'USD/IDR'], ['GC=F', 'Emas (USD/oz)'], ['CL=F', 'Minyak WTI (USD)'], ['BTC-USD', 'Bitcoin (USD)'], ['^JKSE', 'IHSG']] },
+};
+const mk = () => MK[G.state.market] || MK.id;
+const sectorsOf = syms => [...new Set(syms.map(s => INFO[s]?.sector).filter(Boolean))];
+
 const short = s => s.replace(/\.JK$/, '');
 const normSym = s => { s = String(s || '').trim().toUpperCase(); return INFO[s + '.JK'] ? s + '.JK' : s; };
-$('uniList').innerHTML = UNI.map(u => `<option value="${u[0]}">${esc(u[1])}</option>`).join('');
+const fillUni = () => { $('uniList').innerHTML = mk().uni.map(s => `<option value="${esc(short(s))}">${esc(INFO[s].name)}</option>`).join(''); };
+fillUni();
 
 /* ---------- util ---------- */
+const fmtBig = (v, cur) => cur === 'USD' ? fmtRp(v).replace('Rp', 'US$') : fmtRp(v);
 const fmtRp = v => {
   if (v == null || !isFinite(v)) return '—';
   const a = Math.abs(v), sg = v < 0 ? '−' : '';
@@ -128,16 +152,20 @@ let pasarAt = 0, ihsgChart = null, ihsgSeries = null, ihsgPrev = null;
 async function loadPasar(force) {
   if (!force && Date.now() - pasarAt < 25000) return;
   pasarAt = Date.now();
+  const M = mk();
+  $('pasarTitle').textContent = `Ringkasan pasar ${M.label} hari ini`;
+  $('idxLabel').textContent = `${M.idxName} · ${M.idx}`;
   const [qs, gq, ih] = await Promise.all([
-    G.quotesFor(UNI_SYMS), G.quotesFor(['^JKSE', ...GLOBAL.map(g => g[0])]),
-    api(`${API}/chart?symbol=%5EJKSE&range=1d&interval=5m`).catch(() => null),
+    G.quotesFor(M.uni), G.quotesFor([M.idx, ...M.global.map(g => g[0])]),
+    api(`${API}/chart?symbol=${encodeURIComponent(M.idx)}&range=1d&interval=5m`).catch(() => null),
   ]);
+  if (M !== mk()) return; // pasar diganti saat memuat
   const ok = qs.filter(q => !q.error && q.changePct != null);
   const gmap = Object.fromEntries(gq.map(q => [q.symbol, q]));
   // IHSG
-  const j = gmap['^JKSE'];
+  const j = gmap[M.idx];
   if (j && !j.error) {
-    $('ihsgPx').textContent = fmtNum(j.price, 'IDR', 2);
+    $('ihsgPx').textContent = fmtNum(j.price, '', 2);
     $('ihsgChg').className = 'chg ' + cls(j.change);
     $('ihsgChg').textContent = `${j.change > 0 ? '+' : ''}${fmtNum(j.change, '', 2)} (${fmtPct(j.changePct)})`;
   }
@@ -147,16 +175,16 @@ async function loadPasar(force) {
     <div class="blab"><span class="up">${up} naik</span><span class="muted">${flat} tetap</span><span class="dn">${dn} turun</span></div>` : '';
   const t = ok.reduce((m, q) => Math.max(m, q.marketTime || 0), 0);
   $('pasarSub').textContent = ok.length
-    ? `${ok.length} saham IDX likuid · data per ${new Date(t * 1000).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })} · diperbarui otomatis`
+    ? `${ok.length} saham ${M.label === 'Indonesia' ? 'IDX paling likuid' : 'AS berkapitalisasi besar'} · data per ${new Date(t * 1000).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })} · diperbarui otomatis`
     : 'Data pasar belum bisa dimuat. Coba lagi sebentar.';
   // rank
   const row = (q, val, c) => `<li><a href="#${esc(q.symbol)}" data-open="${esc(q.symbol)}"><b>${esc(short(q.symbol))}</b><span class="nm">${esc(INFO[q.symbol]?.name || q.name || '')}</span><span class="v">${fmtNum(q.price, q.currency)}</span><span class="c ${c}">${val}</span></a></li>`;
   const by = (f, d) => ok.slice().sort((a, b) => d * (f(a) - f(b)));
   $('gainers').innerHTML = by(q => q.changePct, -1).filter(q => q.changePct > 0).slice(0, 8).map(q => row(q, fmtPct(q.changePct), 'up')).join('') || '<li class="muted">Belum ada saham yang naik.</li>';
   $('losers').innerHTML = by(q => q.changePct, 1).filter(q => q.changePct < 0).slice(0, 8).map(q => row(q, fmtPct(q.changePct), 'dn')).join('') || '<li class="muted">Belum ada saham yang turun.</li>';
-  $('active').innerHTML = by(q => (q.price || 0) * (q.volume || 0), -1).slice(0, 8).map(q => row(q, fmtRp(q.price * q.volume), cls(q.change))).join('');
+  $('active').innerHTML = by(q => (q.price || 0) * (q.volume || 0), -1).slice(0, 8).map(q => row(q, fmtBig(q.price * q.volume, q.currency), cls(q.change))).join('');
   // heatmap
-  $('heat').innerHTML = SECTORS.map(sec => {
+  $('heat').innerHTML = sectorsOf(M.uni).map(sec => {
     const items = ok.filter(q => INFO[q.symbol]?.sector === sec).sort((a, b) => (b.price * b.volume) - (a.price * a.volume));
     if (!items.length) return '';
     const avg = sum(items.map(q => q.changePct)) / items.length;
@@ -167,7 +195,7 @@ async function loadPasar(force) {
     }).join('')}</div></div>`;
   }).join('');
   // global
-  $('glob').innerHTML = GLOBAL.map(([s, n]) => {
+  $('glob').innerHTML = M.global.map(([s, n]) => {
     const q = gmap[s];
     if (!q || q.error) return '';
     return `<a class="gcard" href="#${esc(s)}" data-open="${esc(s)}"><span class="muted small">${esc(n)}</span><b>${fmtNum(q.price, q.currency, q.price > 1000 ? 0 : 2)}</b><span class="${cls(q.change)}">${fmtPct(q.changePct)}</span></a>`;
@@ -204,9 +232,10 @@ const COLS = [
   ['code', 'Kode'], ['sector', 'Sektor'], ['price', 'Harga', 1], ['d1', '1H', 1], ['m1', '1B', 1], ['m3', '3B', 1], ['ytd', 'YTD', 1],
   ['rsi', 'RSI', 1], ['trend', 'Tren'], ['dHigh', 'Vs puncak 52M', 1], ['volX', 'Vol/rata²', 1],
 ];
-let scRows = null, scAt = 0, scSort = ['d1', -1], scLoading = false;
+let scRows = null, scAt = 0, scSort = ['d1', -1], scLoading = false, scMk = null;
 $('scPreset').innerHTML = PRESETS.map(p => `<option value="${p[0]}">${esc(p[1])}</option>`).join('');
-$('scSector').innerHTML += SECTORS.map(s => `<option>${esc(s)}</option>`).join('');
+const fillSectors = () => { $('scSector').innerHTML = '<option value="">Semua sektor</option>' + sectorsOf(mk().uni).map(s => `<option>${esc(s)}</option>`).join(''); };
+fillSectors();
 $('scPreset').value = store.get('scPreset', 'semua');
 ['scPreset', 'scSector', 'scText'].forEach(id => $(id).addEventListener('input', () => { if (id === 'scPreset') store.set('scPreset', $(id).value); renderScreener(); }));
 $('scTable').addEventListener('click', e => {
@@ -235,11 +264,14 @@ function metrics(it) {
 }
 async function loadScreener() {
   if (scLoading) return;
-  if (scRows && Date.now() - scAt < 300000) return renderScreener();
-  scLoading = true;
-  $('scInfo').textContent = 'Memuat data 1 tahun untuk ' + UNI_SYMS.length + ' saham…';
-  const items = await bulk(UNI_SYMS, '1y', (d, t) => { $('scInfo').textContent = `Memuat data… ${d}/${t} saham`; });
-  scRows = items.map(metrics); scAt = Date.now(); scLoading = false;
+  const m = G.state.market;
+  if (scRows && scMk === m && Date.now() - scAt < 300000) return renderScreener();
+  scLoading = true; scRows = null; $('scTable').innerHTML = '';
+  const uni = mk().uni;
+  $('scInfo').textContent = 'Memuat data 1 tahun untuk ' + uni.length + ' saham…';
+  const items = await bulk(uni, '1y', (d, t) => { $('scInfo').textContent = `Memuat data… ${d}/${t} saham`; });
+  scRows = items.map(metrics); scAt = Date.now(); scLoading = false; scMk = m;
+  if (m !== G.state.market) return loadScreener();
   renderScreener();
 }
 function renderScreener() {
@@ -263,7 +295,8 @@ $('scTable').addEventListener('keydown', e => { if (e.key === 'Enter' && e.targe
 /* ======================= BANDINGKAN ======================= */
 const CMP_COLORS = ['#E8A90C', '#3b82f6', '#22c55e', '#f472b6', '#a78bfa'];
 const CMP_RANGES = [['3B', '3mo'], ['6B', '6mo'], ['1T', '1y'], ['2T', '2y'], ['5T', '5y']];
-let cmpList = store.get('cmp', ['BBCA.JK', 'BBRI.JK', 'BMRI.JK', '^JKSE']), cmpRange = store.get('cmpRange', '1y');
+const cmpKey = () => 'cmp_' + G.state.market;
+let cmpList = store.get(cmpKey(), store.get('cmp', mk().cmp)), cmpRange = store.get('cmpRange', '1y');
 let cmpChart = null, cmpSeries = [];
 $('cmpRanges').innerHTML = CMP_RANGES.map(([k, r]) => `<button type="button" data-r="${r}">${k}</button>`).join('');
 $('cmpRanges').addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (b) { cmpRange = b.dataset.r; store.set('cmpRange', cmpRange); loadCmp(); } });
@@ -272,13 +305,13 @@ $('cmpForm').addEventListener('submit', e => {
   const s = normSym($('cmpIn').value); $('cmpIn').value = '';
   if (!s || cmpList.includes(s)) return;
   if (cmpList.length >= 5) return toast('Maksimal 5 saham. Hapus salah satu dulu.');
-  cmpList.push(s); store.set('cmp', cmpList); loadCmp();
+  cmpList.push(s); store.set(cmpKey(), cmpList); loadCmp();
 });
-$('cmpChips').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (b) { cmpList = cmpList.filter(x => x !== b.dataset.rm); store.set('cmp', cmpList); loadCmp(); } });
-G.compareWith = s => { if (!cmpList.includes(s)) { cmpList = [s, ...cmpList].slice(0, 5); store.set('cmp', cmpList); } location.hash = 'bandingkan'; };
+$('cmpChips').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (b) { cmpList = cmpList.filter(x => x !== b.dataset.rm); store.set(cmpKey(), cmpList); loadCmp(); } });
+G.compareWith = s => { if (!cmpList.includes(s)) { cmpList = [s, ...cmpList].slice(0, 5); store.set(cmpKey(), cmpList); } location.hash = 'bandingkan'; };
 async function loadCmp() {
   document.querySelectorAll('#cmpRanges button').forEach(b => b.setAttribute('aria-pressed', b.dataset.r === cmpRange));
-  const label = s => s === '^JKSE' ? 'IHSG' : short(s);
+  const label = s => s === '^JKSE' ? 'IHSG' : s === '^GSPC' ? 'S&P 500' : s === '^IXIC' ? 'Nasdaq' : short(s);
   $('cmpChips').innerHTML = cmpList.map((s, i) => `<span class="chip"><i style="background:${CMP_COLORS[i]}"></i>${esc(label(s))}<button type="button" data-rm="${esc(s)}" aria-label="Hapus ${esc(s)}">×</button></span>`).join('');
   if (!cmpChart) cmpChart = LW.createChart($('cCmp'), { ...chartOpts, rightPriceScale: { borderColor: '#1b4236', mode: 0 } });
   cmpSeries.forEach(s => cmpChart.removeSeries(s)); cmpSeries = [];
@@ -295,7 +328,7 @@ async function loadCmp() {
     cmpSeries.push(ser);
     const r = []; for (let k = 1; k < c.length; k++) r.push((c[k] / c[k - 1] - 1) * 100);
     const per = cmpRange === '5y' ? 52 : 252;
-    rows.push({ s, i, name: s === '^JKSE' ? 'Indeks Harga Saham Gabungan' : INFO[s]?.name || it.name, ret: pct(c[c.length - 1], b0),
+    rows.push({ s, i, name: s === '^JKSE' ? 'Indeks Harga Saham Gabungan' : s === '^GSPC' ? 'Indeks S&P 500' : INFO[s]?.name || it.name, ret: pct(c[c.length - 1], b0),
       vol: Ind.volatility(c, per), mdd: maxDrawdown(c), best: Math.max(...r), worst: Math.min(...r) });
   });
   cmpChart.timeScale().fitContent();
@@ -560,6 +593,15 @@ function calcSim() {
 }
 ['lotModal', 'lotPx', 'lotFeeB', 'lotFeeS'].forEach(id => $(id).addEventListener('input', calcLot));
 ['simAmt', 'simPer'].forEach(id => $(id).addEventListener('input', calcSim));
+
+/* ---------- ganti pasar ---------- */
+G.onMarket = m => {
+  fillUni(); fillSectors(); pasarAt = 0;
+  cmpList = store.get(cmpKey(), mk().cmp);
+  if (G.view === 'pasar') loadPasar(true);
+  if (G.view === 'screener') loadScreener();
+  if (G.view === 'bandingkan') loadCmp();
+};
 
 /* ---------- refresh berkala (dipanggil app.js tiap 15 detik) ---------- */
 let tickN = 0;

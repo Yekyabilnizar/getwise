@@ -3,15 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GetStock – Analisis Saham IDX &amp; Global</title>
+<title>GetStock – Analisis Saham Indonesia &amp; Amerika</title>
 <meta name="description" content="Grafik harga saham IDX dan global dengan MA, RSI, MACD, Bollinger, dan ringkasan teknikal. Data Yahoo Finance, diperbarui otomatis.">
 <meta name="theme-color" content="#0B2E26">
 <link rel="icon" type="image/svg+xml" href="/static/img/logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="/getstock/style.css">
 </head>
 <body>
 <header class="top">
   <a class="brand" href="/" title="Kembali ke GetWise"><img src="/static/img/logo.svg" alt="" width="30" height="30"><span>Get<b>Stock</b></span><em>oleh GetWise</em></a>
+  <div class="mkt" id="mkt" role="group" aria-label="Pilih pasar">
+    <button type="button" data-m="id" aria-pressed="true"><svg viewBox="0 0 20 14" aria-hidden="true"><rect width="20" height="7" fill="#e11d2e"/><rect y="7" width="20" height="7" fill="#fff"/></svg>Indonesia</button>
+    <button type="button" data-m="us" aria-pressed="false"><svg viewBox="0 0 20 14" aria-hidden="true"><rect width="20" height="14" fill="#fff"/><g fill="#d22234"><rect width="20" height="2"/><rect y="4" width="20" height="2"/><rect y="8" width="20" height="2"/><rect y="12" width="20" height="2"/></g><rect width="9" height="8" fill="#1d3f8f"/></svg>Amerika</button>
+  </div>
   <form class="search" id="searchForm" autocomplete="off">
     <input id="q" type="search" placeholder="Cari saham: BBCA, Telkom, AAPL…" aria-label="Cari saham">
     <ul id="sugg" class="sugg" hidden></ul>
@@ -44,9 +50,9 @@
   <main class="main">
   <!-- ============ PASAR ============ -->
   <div class="view" id="v-pasar" hidden>
-    <div class="vhead"><div><h1>Ringkasan pasar hari ini</h1><p class="muted" id="pasarSub">Memuat data pasar…</p></div></div>
+    <div class="vhead"><div><h1 id="pasarTitle">Ringkasan pasar hari ini</h1><p class="muted" id="pasarSub">Memuat data pasar…</p></div></div>
     <section class="ihsg card">
-      <div class="ihsg-top"><div><div class="sym">IHSG · ^JKSE</div><div class="price" id="ihsgPx">—</div><div class="chg" id="ihsgChg"></div></div>
+      <div class="ihsg-top"><div><div class="sym" id="idxLabel">IHSG · ^JKSE</div><div class="price" id="ihsgPx">—</div><div class="chg" id="ihsgChg"></div></div>
         <div class="breadth" id="breadth"></div></div>
       <div id="cIhsg" class="chart ihsg-chart"></div>
     </section>
@@ -64,12 +70,12 @@
       <h2>Pasar global, mata uang, dan komoditas</h2>
       <div id="glob" class="glob"></div>
     </section>
-    <p class="muted small">Daftar mencakup sekitar 60 saham IDX paling likuid, bukan seluruh bursa.</p>
+    <p class="muted small">Daftar hanya mencakup saham paling likuid atau berkapitalisasi besar, bukan seluruh bursa.</p>
   </div>
 
   <!-- ============ SCREENER ============ -->
   <div class="view" id="v-screener" hidden>
-    <div class="vhead"><div><h1>Screener saham</h1><p class="muted">Saring saham IDX likuid dengan kriteria teknikal. Klik judul kolom untuk mengurutkan.</p></div></div>
+    <div class="vhead"><div><h1>Screener saham</h1><p class="muted">Saring saham likuid di pasar yang dipilih dengan kriteria teknikal. Klik judul kolom untuk mengurutkan.</p></div></div>
     <div class="filters">
       <label>Strategi<select id="scPreset"></select></label>
       <label>Sektor<select id="scSector"><option value="">Semua sektor</option></select></label>
@@ -134,13 +140,20 @@
       </div>
     </section>
 
-    <div class="toolbar">
-      <div class="seg" id="ranges" role="group" aria-label="Rentang waktu"></div>
-      <div class="seg" id="inds" role="group" aria-label="Indikator"></div>
-    </div>
 
     <section class="charts">
-      <div class="pane main-pane"><div id="cMain" class="chart"></div><div class="legend" id="legMain"></div></div>
+      <div class="chart-top">
+        <div class="seg tf" id="tfs" role="group" aria-label="Time frame"></div>
+        <div class="seg" id="ranges" role="group" aria-label="Rentang tampilan"></div>
+        <div class="seg ind" id="inds" role="group" aria-label="Indikator"></div>
+      </div>
+      <div class="pane main-pane">
+        <div class="dtools" id="dtools" role="toolbar" aria-label="Alat gambar"></div>
+        <div id="cMain" class="chart"></div>
+        <canvas id="dcanvas" class="dcanvas"></canvas>
+        <input id="dtext" class="dtext" type="text" maxlength="60" placeholder="Tulis catatan, Enter" hidden>
+        <div class="legend" id="legMain"></div>
+      </div>
       <div class="pane"><div id="cRsi" class="chart sm"></div><div class="legend" id="legRsi">RSI 14</div></div>
       <div class="pane"><div id="cMacd" class="chart sm"></div><div class="legend" id="legMacd">MACD 12,26,9</div></div>
     </section>
@@ -161,7 +174,7 @@
 
     <section class="card insight">
       <h2>Insight GetWise</h2>
-      <p class="muted small">Ringkasan dalam bahasa sederhana dari data harga, fundamental, dan perbandingan dengan IHSG.</p>
+      <p class="muted small">Ringkasan dalam bahasa sederhana dari data harga, fundamental, dan perbandingan dengan indeks acuan.</p>
       <ul id="insight" class="ins-list"><li class="muted">Memuat…</li></ul>
     </section>
 
@@ -209,5 +222,6 @@
 <script src="/getstock/indicators.js"></script>
 <script src="/getstock/app.js"></script>
 <script src="/getstock/features.js"></script>
+<script src="/getstock/draw.js"></script>
 </body>
 </html>
