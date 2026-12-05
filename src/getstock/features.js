@@ -113,9 +113,9 @@ function toast(msg) {
 const chartOpts = {
   handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
   handleScale: { mouseWheel: false, pinch: true, axisPressedMouseMove: true },
-  layout: { background: { color: 'transparent' }, textColor: '#9DB8AF', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif', attributionLogo: false },
+  layout: { background: { color: 'transparent' }, textColor: '#9AA0C3', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif', attributionLogo: false },
   grid: { vertLines: { color: '#123a30' }, horzLines: { color: '#123a30' } },
-  rightPriceScale: { borderColor: '#1b4236' }, timeScale: { borderColor: '#1b4236' }, autoSize: true, localization: { locale: 'id-ID' },
+  rightPriceScale: { borderColor: '#2A2F57' }, timeScale: { borderColor: '#2A2F57' }, autoSize: true, localization: { locale: 'id-ID' },
 };
 
 /* ---------- router ---------- */
@@ -217,7 +217,7 @@ function drawIhsg(d, q) {
   const seen = new Set();
   ihsgSeries.setData(d.candles.map(c => ({ time: c.time + (d.gmtoffset || 0), value: c.close })).filter(p => !seen.has(p.time) && seen.add(p.time)));
   if (ihsgPrev) ihsgSeries.removePriceLine(ihsgPrev);
-  if (prev) ihsgPrev = ihsgSeries.createPriceLine({ price: prev, color: '#9DB8AF', lineStyle: 2, lineWidth: 1, axisLabelVisible: true, title: 'Tutup kemarin' });
+  if (prev) ihsgPrev = ihsgSeries.createPriceLine({ price: prev, color: '#9AA0C3', lineStyle: 2, lineWidth: 1, axisLabelVisible: true, title: 'Tutup kemarin' });
   ihsgChart.timeScale().fitContent();
 }
 
@@ -244,7 +244,7 @@ async function loadCmp() {
   document.querySelectorAll('#cmpRanges button').forEach(b => b.setAttribute('aria-pressed', b.dataset.r === cmpRange));
   const label = s => s === '^JKSE' ? 'IHSG' : s === '^GSPC' ? 'S&P 500' : s === '^IXIC' ? 'Nasdaq' : short(s);
   $('cmpChips').innerHTML = cmpList.map((s, i) => `<span class="chip"><i style="background:${CMP_COLORS[i]}"></i>${esc(label(s))}<button type="button" data-rm="${esc(s)}" aria-label="Hapus ${esc(s)}">×</button></span>`).join('');
-  if (!cmpChart) cmpChart = G.regChart(LW.createChart($('cCmp'), { ...chartOpts, rightPriceScale: { borderColor: '#1b4236', mode: 0 } }));
+  if (!cmpChart) cmpChart = G.regChart(LW.createChart($('cCmp'), { ...chartOpts, rightPriceScale: { borderColor: '#2A2F57', mode: 0 } }));
   cmpSeries.forEach(s => cmpChart.removeSeries(s)); cmpSeries = [];
   if (!cmpList.length) { $('cmpTable').innerHTML = ''; return; }
   const items = await bulk(cmpList, cmpRange);

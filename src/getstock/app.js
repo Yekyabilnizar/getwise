@@ -74,11 +74,11 @@ async function api(path) {
 
 /* ---------- charts ---------- */
 const base = {
-  layout: { background: { color: 'transparent' }, textColor: '#9DB8AF', fontFamily: '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif', fontSize: 11 },
-  grid: { vertLines: { color: 'rgba(157,184,175,.07)' }, horzLines: { color: 'rgba(157,184,175,.07)' } },
-  rightPriceScale: { borderColor: '#1b4236', minimumWidth: 72 },
-  timeScale: { borderColor: '#1b4236', timeVisible: true, secondsVisible: false },
-  crosshair: { mode: 0, vertLine: { color: 'rgba(232,169,12,.5)', labelBackgroundColor: '#14503f' }, horzLine: { color: 'rgba(232,169,12,.5)', labelBackgroundColor: '#14503f' } },
+  layout: { background: { color: 'transparent' }, textColor: '#9AA0C3', fontFamily: '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif', fontSize: 11 },
+  grid: { vertLines: { color: 'rgba(160,165,205,.07)' }, horzLines: { color: 'rgba(160,165,205,.07)' } },
+  rightPriceScale: { borderColor: '#2A2F57', minimumWidth: 72 },
+  timeScale: { borderColor: '#2A2F57', timeVisible: true, secondsVisible: false },
+  crosshair: { mode: 0, vertLine: { color: 'rgba(232,169,12,.5)', labelBackgroundColor: '#343A72' }, horzLine: { color: 'rgba(232,169,12,.5)', labelBackgroundColor: '#343A72' } },
   autoSize: true,
   localization: { locale: 'id-ID' },
   // Roda mouse dipakai untuk scroll halaman; zoom pakai roda hanya saat grafik diperbesar (maximize).
@@ -91,12 +91,12 @@ const base = {
 const CHARTS = new Set();
 function chartTheme() {
   const light = document.documentElement.dataset.theme === 'light';
-  const grid = light ? 'rgba(16,36,31,.07)' : 'rgba(157,184,175,.07)', border = light ? 'rgba(16,36,31,.15)' : '#1b4236';
+  const grid = light ? 'rgba(16,36,31,.07)' : 'rgba(160,165,205,.07)', border = light ? 'rgba(16,36,31,.15)' : '#2A2F57';
   return {
-    layout: { textColor: light ? '#4b6159' : '#9DB8AF' },
+    layout: { textColor: light ? '#4b6159' : '#9AA0C3' },
     grid: { vertLines: { color: grid }, horzLines: { color: grid } },
     rightPriceScale: { borderColor: border }, timeScale: { borderColor: border },
-    crosshair: { vertLine: { labelBackgroundColor: light ? '#0b2e26' : '#14503f' }, horzLine: { labelBackgroundColor: light ? '#0b2e26' : '#14503f' } },
+    crosshair: { vertLine: { labelBackgroundColor: light ? '#171B36' : '#343A72' }, horzLine: { labelBackgroundColor: light ? '#171B36' : '#343A72' } },
   };
 }
 const regChart = ch => { CHARTS.add(ch); ch.applyOptions(chartTheme()); return ch; };
@@ -104,7 +104,7 @@ const dropChart = ch => { CHARTS.delete(ch); ch.remove(); };
 function setTheme(t) {
   document.documentElement.dataset.theme = t;
   store.set('theme', t);
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', t === 'light' ? '#ffffff' : '#0B2E26');
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', t === 'light' ? '#ffffff' : '#171B36');
   const b = $('themeBtn'); if (b) { b.title = t === 'light' ? 'Ganti ke tampilan gelap' : 'Ganti ke tampilan terang'; b.setAttribute('aria-label', b.title); }
   const o = chartTheme(); CHARTS.forEach(ch => { try { ch.applyOptions(o); } catch {} });
 }

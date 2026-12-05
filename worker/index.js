@@ -10,6 +10,7 @@
  * GET /api/getstock/*  ->  data saham untuk halaman /getstock/ (lihat worker/getstock.js).
  */
 import { handleGetStock } from './getstock.js';
+import { stockIndex, stockPage, stockSitemap } from './saham.js';
 
 const JENIS = {
   saran: 'Saran / ide fitur',
@@ -87,7 +88,7 @@ async function handleMasukan(request, env) {
 }
 
 // Alamat resmi (bisa diubah lewat vars di wrangler.jsonc)
-const hosts = (env) => ({ wise: env.WISE_HOST || 'wise.getcomput.com', stock: env.STOCK_HOST || 'stock.getcomput.com' });
+const hosts = (env) => ({ wise: env.WISE_HOST || 'wise.getcomput.com', stock: env.STOCK_HOST || 'stock.getcomput.com', comput: env.COMPUT_HOST || 'getcomput.com' });
 const moved = (to) => new Response(null, { status: 301, headers: { location: to, 'cache-control': 'public, max-age=86400' } });
 
 async function api(request, env, ctx, url) {
@@ -100,15 +101,19 @@ async function api(request, env, ctx, url) {
 }
 
 // stock.getcomput.com: GetStock di root; aset /getstock/* dan /static/* disajikan langsung, halaman lain dialihkan ke GetWise
-async function serveStock(request, env, url, h) {
+async function serveStock(request, env, url, h, ctx) {
   const p = url.pathname;
+  if (p === '/saham') return moved(`https://${h.stock}/saham/`);
+  if (p === '/saham/') return stockIndex(env, url, h);
+  const m = p.match(/^\/saham\/([A-Za-z0-9.]{1,10})\/?$/);
+  if (m) return stockPage(request, env, url, ctx, h, m[1]);
   if (p === '/' || p === '/index.html' || p === '/getstock' || p === '/getstock/' || p === '/getstock/index.html') {
     if (p !== '/') return moved(`https://${h.stock}/${url.search}`);
     return env.ASSETS.fetch(new Request(new URL('/getstock/' + url.search, url), request));
   }
   if (p.startsWith('/getstock/') || p.startsWith('/static/') || p === '/favicon.ico') return env.ASSETS.fetch(request);
   if (p === '/robots.txt') return new Response(`User-agent: *\nAllow: /\n\nSitemap: https://${h.stock}/sitemap.xml\n`, { headers: { 'content-type': 'text/plain; charset=utf-8' } });
-  if (p === '/sitemap.xml') return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://${h.stock}/</loc></url></urlset>\n`, { headers: { 'content-type': 'application/xml; charset=utf-8' } });
+  if (p === '/sitemap.xml') return stockSitemap(env, url, h);
   return moved(`https://${h.wise}${p}${url.search}`);
 }
 
@@ -124,7 +129,7 @@ export default {
       if (p === '/getstock' || p.startsWith('/getstock/')) return moved(`https://${h.stock}${p.replace(/^\/getstock\/?/, '/')}${url.search}`);
       return moved(`https://${h.wise}${p}${url.search}`);
     }
-    if (url.hostname === h.stock) return serveStock(request, env, url, h);
+    if (url.hostname === h.stock) return serveStock(request, env, url, h, ctx);
     // GetWise: halaman /getstock/ pindah ke subdomain sendiri (aset /getstock/*.js tetap disajikan)
     if (url.hostname === h.wise && (p === '/getstock' || p === '/getstock/' || p === '/getstock/index.html')) return moved(`https://${h.stock}/${url.search}`);
     return env.ASSETS.fetch(request);

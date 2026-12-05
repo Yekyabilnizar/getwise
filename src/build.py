@@ -130,7 +130,15 @@ def main():
     # GetStock tayang di subdomain sendiri: tautan ke halaman GetWise dibuat absolut, plus alamat kanonis
     html = re.sub(r'href="/(?!getstock/|static/)', f'href="{CONFIG["base"]}/', html)
     html = html.replace("</head>", f'<link rel="canonical" href="{CONFIG["stock"]}/">\n</head>', 1)
+    html = html.replace("__STOCK__", CONFIG["stock"]).replace("__WISE__", CONFIG["base"]).replace("__COMPUT__", CONFIG["comput"])
     gs.write_text(html, encoding="utf-8")
+    # daftar saham untuk halaman /saham/ dan sitemap stock. (dibaca worker dari aset)
+    feat = (ROOT / "getstock" / "features.js").read_text(encoding="utf-8")
+    syms = []
+    for var, mkt in (("UNI_ID", "id"), ("UNI_US", "us")):
+        block = re.search(var + r" = \[(.*?)\n\];", feat, re.S).group(1)
+        syms += [dict(code=c, name=n, sector=sec, market=mkt) for c, n, sec in re.findall(r"\['([A-Z0-9.]+)', '((?:[^'\\]|\\.)*)', '([^']*)'\]", block)]
+    (DIST / "getstock" / "symbols.json").write_text(json.dumps(syms, ensure_ascii=False), encoding="utf-8")
     name = CONFIG["name1"] + CONFIG["name2"]
     urls = []
 

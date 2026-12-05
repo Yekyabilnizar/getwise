@@ -72,9 +72,9 @@ function compute() {
 function ensureChart() {
   if (chart) return;
   chart = G.regChart(LW.createChart($('cPred'), {
-    layout: { background: { color: 'transparent' }, textColor: '#9DB8AF', fontFamily: '"Plus Jakarta Sans", system-ui, sans-serif', fontSize: 11, attributionLogo: false },
-    grid: { vertLines: { color: 'rgba(157,184,175,.07)' }, horzLines: { color: 'rgba(157,184,175,.07)' } },
-    rightPriceScale: { borderColor: '#1b4236' }, timeScale: { borderColor: '#1b4236', rightOffset: 4 }, autoSize: true, localization: { locale: 'id-ID' },
+    layout: { background: { color: 'transparent' }, textColor: '#9AA0C3', fontFamily: '"Plus Jakarta Sans", system-ui, sans-serif', fontSize: 11, attributionLogo: false },
+    grid: { vertLines: { color: 'rgba(160,165,205,.07)' }, horzLines: { color: 'rgba(160,165,205,.07)' } },
+    rightPriceScale: { borderColor: '#2A2F57' }, timeScale: { borderColor: '#2A2F57', rightOffset: 4 }, autoSize: true, localization: { locale: 'id-ID' },
     handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
     handleScale: { mouseWheel: false, pinch: true, axisPressedMouseMove: true },
     crosshair: { mode: 0 },
