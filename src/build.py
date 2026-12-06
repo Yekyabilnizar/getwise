@@ -169,7 +169,7 @@ def main():
     gs = DIST / "getstock" / "index.html"
     html = re.sub(r'(/getstock/[\w-]+\.(?:js|css))"', rf'\1?v={v}"', gs.read_text(encoding="utf-8"))
     # GetStock tayang di subdomain sendiri: tautan ke halaman GetWise dibuat absolut, plus alamat kanonis
-    html = re.sub(r'href="/(?!getstock/|static/)', f'href="{CONFIG["base"]}/', html)
+    html = re.sub(r'href="/(?!getstock/|static/|saham/|belajar/)', f'href="{CONFIG["base"]}/', html)   # /saham/ & /belajar/ milik stock.
     html = html.replace("</head>", f'<link rel="canonical" href="{CONFIG["stock"]}/">\n</head>', 1)
     html = html.replace("__STOCK__", CONFIG["stock"]).replace("__WISE__", CONFIG["base"]).replace("__COMPUT__", CONFIG["comput"])
     gs.write_text(html, encoding="utf-8")
