@@ -1,8 +1,10 @@
 /* GetStock – tombol & dialog akun (akun.js) */
-.akun-btn{display:flex;align-items:center;gap:6px;height:36px;max-width:170px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--ink);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
-.akun-btn:hover{border-color:var(--acc)}
-.akun-lab{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.akun-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--upT)}.akun-dot.err{background:var(--dnT)}
+.akun-btn{position:relative;display:flex;align-items:center;justify-content:center;flex:none;width:38px;height:38px;padding:0;border:1px solid var(--line);border-radius:50%;background:transparent;color:var(--ink);font:inherit;cursor:pointer}
+.akun-btn:hover,body[data-view=akun] .akun-btn{border-color:var(--acc)}
+.akun-btn svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.akun-btn.on{background:var(--acc);border-color:var(--acc);color:#171B36}
+.akun-ini{font-weight:800;font-size:15px;line-height:1}
+.akun-dot{position:absolute;right:-1px;bottom:-1px;width:10px;height:10px;border-radius:50%;background:var(--upT);border:2px solid var(--panel)}.akun-dot.err{background:var(--dnT)}
 .akun-dlg{width:min(440px,calc(100vw - 32px));padding:22px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);box-shadow:0 24px 60px #0009}
 .akun-dlg::backdrop{background:#0008}
 .akun-dlg h2{margin:0 0 10px;font-size:19px;color:var(--strong)}
@@ -25,7 +27,6 @@
 .akun-acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
 .akun-del{margin-left:auto;color:var(--dnT)}
 .akun-alnote:empty{display:none}
-@media (max-width:640px){.akun-btn{padding:0 10px}.akun-lab{max-width:90px}}
 /* formulir email + kata sandi */
 .akun-pw{display:flex;flex-direction:column;gap:8px;margin:4px 0 8px}
 .akun-pw input{height:42px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
@@ -35,3 +36,25 @@
 .akun-rows .akun-pw{padding:0 0 12px;border-bottom:1px solid var(--line);margin:0}
 .akun-msg{margin:0 30px 12px 0;padding:10px 12px;border-radius:8px;background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.35);font-size:14px}
 .akun-msg.err{background:rgba(248,113,113,.12);border-color:rgba(248,113,113,.4)}
+/* halaman Akun (akunpage.js) */
+.ak-prof{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.ak-av{flex:none;display:flex;align-items:center;justify-content:center;width:52px;height:52px;border-radius:50%;background:var(--chip);color:var(--mut);font-size:22px;font-weight:800}
+.ak-av.on{background:var(--acc);color:#171B36}
+.ak-av svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.ak-pi{display:flex;flex-direction:column;gap:2px;flex:1 1 220px;min-width:0}.ak-pi b{font-size:17px;overflow:hidden;text-overflow:ellipsis}
+.ak-pb{display:flex;gap:8px;flex-wrap:wrap}
+.ak-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}.ak-h h2{margin:0 0 10px}
+.ak-tbl td{padding:6px 8px}.ak-tbl th{padding:8px}
+.ak-in{width:100%;min-width:70px;height:36px;padding:0 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit;font-size:14px;text-align:right}
+.ak-in.ak-s{text-align:left;text-transform:uppercase;min-width:80px}.ak-in.ak-d{text-align:left;min-width:130px}
+.ak-in:focus{outline:2px solid var(--acc);outline-offset:0}
+.ak-acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0 4px}
+.ak-acts #akSave{margin-left:auto}.ak-acts .btn-s{height:38px}
+.ak-dirty{font-size:13px;color:var(--acc);margin-left:auto}.ak-dirty:not([hidden])+#akUndo+#akSave{margin-left:0}
+.ak-kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:10px}
+.ak-kpi>div{display:flex;flex-direction:column;padding:10px 12px;border:1px solid var(--line);border-radius:8px}.ak-kpi b{font-size:16px}
+.ak-kpi .ak-skip{grid-column:1/-1;margin:0}
+.ak-chart{height:320px}
+#v-akun .card+.card{margin-top:14px}
+@media (max-width:640px){.ak-chart{height:240px}}
+.ak-acts #akSave:disabled{opacity:.45;cursor:default;box-shadow:none}

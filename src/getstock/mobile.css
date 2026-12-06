@@ -16,7 +16,7 @@
   .live{order:2;margin-left:0}
   #liveTxt,#updated{display:none}
   .live-btn{padding:0;width:36px;height:36px;min-height:0;justify-content:center}
-  .akun-btn{order:3;height:36px;padding:0 10px;max-width:92px}
+  .akun-btn{order:3;width:36px;height:36px}
   .theme-btn{display:none}
   .search{order:5;flex-basis:100%;max-width:none}
   .search input{height:40px}

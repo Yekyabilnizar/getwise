@@ -159,14 +159,16 @@ $('themeBtn').before(btn);
 const dlg = document.createElement('dialog');
 dlg.id = 'akunDlg'; dlg.className = 'akun-dlg';
 document.body.appendChild(dlg);
-btn.addEventListener('click', () => { dlgMsg = null; render(); dlg.showModal(); if (token) pull(); });
+// ikon orang di header membuka halaman Akun (#akun); masuk/daftar & pengaturan tetap lewat dialog
+btn.addEventListener('click', () => { if (location.hash === '#akun') { if (G.loaders && G.loaders.akun) G.loaders.akun(); } else location.hash = 'akun'; if (token) pull(); });
+function openDlg(m) { if (m) mode = m; dlgMsg = null; render(); if (!dlg.open) dlg.showModal(); }
 dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
 
 // catatan di kartu Alert harga
 const alNote = document.createElement('p');
 alNote.className = 'muted small akun-alnote';
 $('alList').after(alNote);
-alNote.addEventListener('click', e => { if (e.target.closest('[data-akun]')) { render(); dlg.showModal(); } });
+alNote.addEventListener('click', e => { if (e.target.closest('[data-akun]')) openDlg(); });
 
 const timeStr = d => d ? d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '';
 
@@ -190,10 +192,11 @@ function emailBox(emOn) {
 
 function render() {
   const name = user ? (user.telegram || user.email) : '';
-  btn.innerHTML = token
-    ? `<span class="akun-dot${syncErr ? ' err' : ''}"></span><span class="akun-lab">${esc(name || 'Akun')}</span>`
-    : '<span class="akun-lab">Masuk</span>';
-  btn.title = token ? (syncErr ? 'Sinkronisasi gagal: ' + syncErr : 'Akun GetStock · tersinkron ' + timeStr(syncedAt)) : 'Masuk atau buat akun supaya data tersimpan & alert Telegram';
+  const ini = (name || '').replace(/^@/, '')[0];
+  btn.innerHTML = token && ini ? `<span class="akun-ini">${esc(ini.toUpperCase())}</span><span class="akun-dot${syncErr ? ' err' : ''}"></span>` : PERSON_ICON + (token ? `<span class="akun-dot${syncErr ? ' err' : ''}"></span>` : '');
+  btn.title = token ? (name ? name + ' · ' : '') + (syncErr ? 'Sinkronisasi gagal: ' + syncErr : 'Akun saya · tersinkron ' + timeStr(syncedAt)) : 'Akun: masuk atau buat akun';
+  btn.setAttribute('aria-label', token ? 'Akun saya' + (name ? ' (' + name + ')' : '') : 'Akun: masuk atau buat akun');
+  btn.classList.toggle('on', !!token);
 
   const tgOn = cfg && cfg.telegram, emOn = cfg && cfg.email, pwOn = cfg && cfg.password;
   alNote.innerHTML = !cfg || !cfg.db ? '' : user && (user.telegram || user.email)
@@ -254,12 +257,14 @@ function render() {
     h += `<div class="akun-acts"><button type="button" class="btn-s ghost2" data-a="sync">Sinkronkan sekarang</button><button type="button" class="btn-s ghost2" data-a="out">Keluar</button><button type="button" class="linkbtn akun-del" data-a="del">Hapus akun</button></div>`;
   }
   dlg.innerHTML = h;
+  if (G.akunChanged) G.akunChanged();
   dlg.querySelectorAll('form[data-f] input[name]').forEach(i => {
     const k = i.form.dataset.f + ':' + i.name;
     if (k in keep && i.type !== 'hidden') i.value = keep[k];
     if (k === focusKey) i.focus();
   });
 }
+const PERSON_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>';
 const TG_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M21.9 4.3 18.7 19.4c-.2 1-.9 1.3-1.8.8l-4.8-3.6-2.3 2.2c-.3.3-.5.5-1 .5l.3-4.9 8.9-8c.4-.3-.1-.5-.6-.2L6.4 13.1 1.7 11.6c-1-.3-1-1 .2-1.5L20.6 2.9c.9-.3 1.6.2 1.3 1.4z"/></svg>';
 
 dlg.addEventListener('click', async e => {
@@ -319,6 +324,14 @@ dlg.addEventListener('submit', async e => {
   } catch (err) { busy = false; say(err.message, true); return; }
   busy = false; render();
 });
+
+/* ---------- dipakai halaman Akun (akunpage.js) ---------- */
+G.akun = {
+  get user() { return user; }, get token() { return token; }, get cfg() { return cfg; },
+  get syncedAt() { return syncedAt; }, get syncErr() { return syncErr; },
+  open: openDlg,
+  async logout() { try { await call('/logout', { method: 'POST' }); } catch {} signedOut(); mode = 'masuk'; toast('Kamu sudah keluar. Data di browser ini tetap ada.'); },
+};
 
 /* ---------- mulai ---------- */
 render();
