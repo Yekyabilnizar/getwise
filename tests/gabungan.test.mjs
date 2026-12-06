@@ -27,6 +27,7 @@ const t = G.techPart(daily, weekly, idx);
 assert.strictEqual(t.cur, 'IDR');
 assert.strictEqual(t.price, daily.candles.at(-1).close);
 assert.ok(t.sig.d && t.sig.w && t.sig.m, 'tiga timeframe terisi');
+assert.ok(t.sig.dPrev && t.sig.dPrev.label, 'sinyal harian kemarin ada (dipakai Beranda)');
 assert.ok(t.sig.all.level >= 1, 'tren naik → sinyal gabungan beli, dapat ' + t.sig.all.label);
 assert.strictEqual(t.trend, 1);
 assert.ok(t.rs && t.rs.raw > 0 && t.rs.ex12 > 0, 'lebih kuat dari indeks');

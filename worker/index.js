@@ -15,6 +15,7 @@ import { belajarIndex, belajarPage, belajarUrls } from './belajar.js';
 import { handleAkun, runAlerts } from './akun.js';
 import { runDigest } from './ringkasan.js';
 import { handleGabungan, refreshGabungan, CRON as CRON_GABUNGAN } from './gabungan.js';
+import { handleBeranda } from './beranda.js';
 
 const JENIS = {
   saran: 'Saran / ide fitur',
@@ -96,6 +97,7 @@ const hosts = (env) => ({ wise: env.WISE_HOST || 'wise.getcomput.com', stock: en
 const moved = (to) => new Response(null, { status: 301, headers: { location: to, 'cache-control': 'public, max-age=86400' } });
 
 async function api(request, env, ctx, url) {
+  if (url.pathname === '/api/getstock/beranda') return handleBeranda(request, env, ctx, url);
   if (url.pathname === '/api/getstock/gabungan' || url.pathname.startsWith('/api/getstock/gabungan/')) return handleGabungan(request, env, ctx, url);
   if (url.pathname.startsWith('/api/getstock/')) return handleGetStock(request, url, ctx);
   if (url.pathname.startsWith('/api/akun/')) return handleAkun(request, env, ctx, url);

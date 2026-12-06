@@ -62,6 +62,8 @@ export function techPart(daily, weekly, idx) {
   const wk = withLive((weekly && weekly.candles) || [], price), mo = toMonthly(wk);
   const sD = P.signals(cs), sW = wk.length >= 15 ? P.signals(wk) : null, sM = mo.length >= 15 ? P.signals(mo) : null;
   const all = P.combine([sD, sW, sM]);
+  // sinyal harian sehari sebelumnya: Beranda memakainya untuk menampilkan saham yang sinyalnya baru berubah
+  const sPrev = n > 61 ? P.signals(cs.slice(0, -1)) : null;
   // pola 10 candle harian terakhir, satu per jenis (yang paling baru)
   const seen = new Set(), pats = [];
   for (const p of P.detect(cs).reverse()) {
@@ -87,7 +89,7 @@ export function techPart(daily, weekly, idx) {
     dHigh: hi > 0 ? round(price / hi - 1) : null, value: Math.round(value),
     rsi: round(rsiArr && rsiArr.value, 1),
     trend: ok(ma50) && ok(ma200) ? (price > ma50 && ma50 > ma200 ? 1 : price < ma50 && ma50 < ma200 ? -1 : 0) : null,
-    sig: { d: pick(sD), w: pick(sW), m: pick(sM), all: all ? { level: all.level, label: all.label, score: round(all.score, 3), agree: all.agree, n: all.n } : null },
+    sig: { d: pick(sD), dPrev: pick(sPrev), w: pick(sW), m: pick(sM), all: all ? { level: all.level, label: all.label, score: round(all.score, 3), agree: all.agree, n: all.n } : null },
     pats, rs,
   };
 }
@@ -161,14 +163,14 @@ export function plan(universe, state, now, budget) {
 /* ---------- D1 & Yahoo ---------- */
 const SCHEMA = 'CREATE TABLE IF NOT EXISTS screen (symbol TEXT PRIMARY KEY, market TEXT NOT NULL, tech TEXT, tech_at INTEGER, tech_err TEXT, fund TEXT, fund_at INTEGER, fund_err TEXT)';
 let ready = null;
-function db(env) {
+export function db(env) {
   if (!env.DB) throw err('Database belum terpasang di server.', 503);
   if (!ready) ready = env.DB.prepare(SCHEMA).run().catch(e => { ready = null; throw e; });
   return ready.then(() => env.DB);
 }
 
 const yahooSym = s => (s.market === 'id' ? s.code + '.JK' : s.code);
-async function universe(env, url) {
+export async function universe(env, url) {
   const list = await symbolList(env, url || new URL(`https://${env.STOCK_HOST || 'stock.getcomput.com'}/`));
   return list.filter(s => s.market === 'id' || s.market === 'us').map(s => ({ ...s, symbol: yahooSym(s) }));
 }

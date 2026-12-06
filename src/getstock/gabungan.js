@@ -7,44 +7,13 @@ const { fmtNum, esc, store, api } = G;
 const $ = id => document.getElementById(id);
 const API = '/api/getstock/gabungan';
 
-/* ---------- filter ---------- */
-const DEF = { mos: '', f: '', sig: '', agree: false, pat: '', rs: '', sector: '', liq: '', pe: '', roe: '', trend: false, q: '', fundOnly: false };
+/* ---------- filter (aturan & kombinasi siap pakai ada di gabungan-filter.js, dipakai juga oleh Beranda) ---------- */
+const { DEF, PRESETS } = window.GbFilter;
 let F = { ...DEF, ...store.get('gbF', {}) };
-const PRESETS = [
-  { id: 'murah-naik', ic: '💎', name: 'Murah & teknikal membaik', desc: 'MoS ≥ 15%, F-score ≥ 6, sinyal gabungan beli', f: { mos: '15', f: '6', sig: '1' } },
-  { id: 'kualitas-momentum', ic: '🚀', name: 'Kualitas + momentum', desc: 'F-score ≥ 7 dan RS ≥ 80', f: { f: '7', rs: '80' } },
-  { id: 'rebound', ic: '🪃', name: 'Murah dengan pola pembalikan', desc: 'MoS ≥ 30% dan pola bullish 10 hari terakhir', f: { mos: '30', pat: 'bull' } },
-  { id: 'pemimpin', ic: '🏆', name: 'Pemimpin pasar', desc: 'RS ≥ 90, sinyal beli searah 3 timeframe', f: { rs: '90', sig: '1', agree: true } },
-  { id: 'aman', ic: '🛡️', name: 'Fundamental kuat, tidak mahal', desc: 'F-score ≥ 7, MoS ≥ 0%, ROE ≥ 12%', f: { f: '7', mos: '0', roe: '12' } },
-  { id: 'hindari', ic: '⚠️', name: 'Mahal & melemah', desc: 'MoS ≤ −30% dan sinyal gabungan jual', f: { mos: '-30', sig: '-1' } },
-];
 const SIG = [['', 'Semua'], ['2', 'Beli kuat'], ['1', 'Beli ke atas'], ['0', 'Netral'], ['-1', 'Jual ke bawah'], ['-2', 'Jual kuat']];
 const PAT_NAMES = { bullEngulf: 'Bullish engulfing', bearEngulf: 'Bearish engulfing', hammer: 'Hammer', shooting: 'Shooting star', doji: 'Doji', morningStar: 'Morning star', eveningStar: 'Evening star', threeSoldiers: 'Three white soldiers', threeCrows: 'Three black crows' };
 
-function pass(r) {
-  const n = v => (v === '' || v == null ? null : +v);
-  if (F.mos !== '') { const m = n(F.mos) / 100; if (r.mos == null || (m < 0 ? r.mos > m : r.mos < m)) return false; }
-  if (F.f !== '' && !(r.fund && r.fund.f != null && r.fund.fN >= 5 && r.fund.f >= n(F.f))) return false;
-  if (F.sig !== '') {
-    const a = r.sig && r.sig.all, v = n(F.sig); if (!a || a.level == null) return false;
-    if (v === 2 && a.level < 2) return false; if (v === 1 && a.level < 1) return false; if (v === 0 && a.level !== 0) return false;
-    if (v === -1 && a.level > -1) return false; if (v === -2 && a.level > -2) return false;
-  }
-  if (F.agree && !(r.sig && r.sig.all && r.sig.all.agree && r.sig.all.n === 3)) return false;
-  if (F.pat) {
-    const ps = r.pats || [];
-    if (F.pat === 'bull' ? !ps.some(p => p.dir > 0) : F.pat === 'bear' ? !ps.some(p => p.dir < 0) : F.pat === 'any' ? !ps.length : !ps.some(p => p.type === F.pat)) return false;
-  }
-  if (F.rs !== '' && !(r.rs && r.rs.rating >= n(F.rs))) return false;
-  if (F.sector && r.sector !== F.sector) return false;
-  if (F.liq !== '' && !(r.value >= n(F.liq) * (isUS() ? 1e6 : 1e9))) return false;
-  if (F.pe !== '' && !(r.fund && r.fund.pe > 0 && r.fund.pe <= n(F.pe))) return false;
-  if (F.roe !== '' && !(r.fund && r.fund.roe != null && r.fund.roe * 100 >= n(F.roe))) return false;
-  if (F.trend && r.trend !== 1) return false;
-  if (F.fundOnly && !r.fund) return false;
-  if (F.q) { const q = F.q.toLowerCase(); if (!r.code.toLowerCase().includes(q) && !(r.name || '').toLowerCase().includes(q)) return false; }
-  return true;
-}
+const pass = r => window.GbFilter.pass(r, F, G.state.market);
 const isUS = () => G.state.market === 'us';
 
 /* ---------- data ---------- */
@@ -160,9 +129,14 @@ $('gbReset').addEventListener('click', () => { F = { ...DEF }; fillForm(); readF
 $('gbPresets').addEventListener('click', e => {
   const b = e.target.closest('[data-p]'); if (!b) return;
   const p = PRESETS.find(x => x.id === b.dataset.p);
-  F = { ...DEF, ...p.f, sector: F.sector, liq: F.liq }; fillForm(); readForm();
-  sort = p.f.rs ? ['rs', -1] : ['mos', +(p.f.mos || 0) < 0 ? 1 : -1]; render();
+  applyPreset(p, true);
 });
+function applyPreset(p, keep) {
+  F = { ...DEF, ...p.f, ...(keep ? { sector: F.sector, liq: F.liq } : {}) }; fillForm(); readForm();
+  sort = window.GbFilter.presetSort(p); render();
+}
+// dipanggil dari Beranda: buka menu ini dengan kombinasi siap pakai yang sama
+G.gbPreset = id => { const p = PRESETS.find(x => x.id === id); if (p) { applyPreset(p, false); location.hash = 'gabungan'; } };
 $('gbFill').addEventListener('click', () => { $('gbFill').hidden = true; fill(); });
 $('gbTable').addEventListener('click', e => {
   const th = e.target.closest('th[data-k]');

@@ -119,10 +119,10 @@ const chartOpts = {
 };
 
 /* ---------- router ---------- */
-const VIEWS = ['pasar', 'saham', 'multi', 'screener', 'gabungan', 'prediksi', 'valuasi', 'backtest', 'bandingkan', 'korelasi', 'kalender', 'portofolio'];
+const VIEWS = ['beranda', 'pasar', 'saham', 'multi', 'screener', 'gabungan', 'prediksi', 'valuasi', 'backtest', 'bandingkan', 'korelasi', 'kalender', 'portofolio'];
 G.view = null;
 function show(v, fromOpen) {
-  if (!VIEWS.includes(v)) v = 'pasar';
+  if (!VIEWS.includes(v)) v = 'beranda';
   const prev = G.view; G.view = v;
   VIEWS.forEach(x => { $('v-' + x).hidden = x !== v; });
   document.querySelectorAll('#tabs a').forEach(a => a.toggleAttribute('aria-current', a.dataset.v === v));
@@ -143,7 +143,7 @@ function show(v, fromOpen) {
 G.show = show;
 function route() {
   const h = decodeURIComponent(location.hash.slice(1));
-  if (!h) return show('pasar');
+  if (!h) return show('beranda');
   if (VIEWS.includes(h)) return show(h);
   G.open(h);
 }
