@@ -120,7 +120,25 @@ const nw = await news('ADRO.JK', 'PT Alamtri Resources Indonesia Tbk');
 assert.strictEqual(gq.length, 2, gq.join(' | '));
 assert.strictEqual(gq[1], '"Alamtri Resources Indonesia" when:30d');
 assert.strictEqual(nw.items.length, 1); assert.strictEqual(nw.items[0].tone, 'positif');
-assert.deepStrictEqual(nw.sources, { google: 1, yahoo: 0, googleStatus: 200 });
+assert.deepStrictEqual(nw.sources, { google: 1, bing: 0, yahoo: 0, googleStatus: 200, bingStatus: null });
+// Google menolak (503) → tidak diulang ke Google, langsung Bing News; tautan apiclick Bing dibuka ke tautan asli
+gq.length = 0;
+const bingRss = `<rss><channel><item><title>Saham TLKM menguat</title><link>http://www.bing.com/news/apiclick.aspx?ref=FexRss&amp;aid=&amp;tid=1&amp;url=https%3a%2f%2fwww.viva.co.id%2fberita%2f1&amp;c=1&amp;mkt=id-id</link><pubDate>${new Date().toUTCString()}</pubDate><News:Source>Viva.co.id</News:Source></item>
+<item><title>Berita lama</title><link>https://x.co/old</link><pubDate>Mon, 01 Jan 2024 00:00:00 GMT</pubDate></item></channel></rss>`;
+globalThis.fetch = async (u, init) => {
+  const url = new URL(typeof u === 'string' ? u : u.url);
+  if (url.hostname === 'news.google.com') { gq.push(url.searchParams.get('q')); return new Response('Service Unavailable', { status: 503 }); }
+  if (url.hostname === 'www.bing.com') return new Response(bingRss);
+  if (url.pathname === '/v1/finance/search') return J({ quotes: [], news: [] });
+  return realFetch(u, init);
+};
+const nb = await news('TLKM.JK', 'Telkom Indonesia');
+assert.strictEqual(gq.length, 1, 'Google yang menolak tidak diulang');
+assert.strictEqual(nb.items.length, 1, 'berita > 30 hari dibuang');
+assert.strictEqual(nb.items[0].link, 'https://www.viva.co.id/berita/1');
+assert.strictEqual(nb.items[0].publisher, 'Viva.co.id');
+assert.strictEqual(nb.items[0].tone, 'positif');
+assert.deepStrictEqual(nb.sources, { google: 0, bing: 1, yahoo: 0, googleStatus: 503, bingStatus: 200 });
 globalThis.fetch = realFetch;
 
 console.log('cek.test.mjs: semua uji lolos');
