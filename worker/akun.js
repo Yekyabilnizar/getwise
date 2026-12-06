@@ -17,6 +17,11 @@
  *   POST /api/akun/tg/webhook        dipanggil Telegram
  *   POST /api/akun/email/start       { email } -> kirim tautan masuk
  *   POST /api/akun/email/verify      { code } -> { token, user }
+ *   POST /api/akun/email/daftar      { email, password } -> buat akun (atau tambahkan email + kata sandi ke akun yang sedang masuk)
+ *   POST /api/akun/email/masuk       { email, password } -> { token, user }
+ *   POST /api/akun/email/lupa        { email } -> kirim tautan atur ulang kata sandi lewat Telegram (atau email bila Resend aktif)
+ *   POST /api/akun/email/reset       { code, password } -> atur kata sandi baru, lalu masuk
+ *   POST /api/akun/password          { old?, password } -> atur / ubah kata sandi akun yang sedang masuk
  *   GET  /api/akun/me                profil;  PATCH: { notif_tg, notif_email, digest };  DELETE: hapus akun & semua data
  *   POST /api/akun/logout
  *   GET  /api/akun/data              { items: { key: { v, t } }, hits: [...] }
@@ -73,7 +78,7 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS digest_sym (sym TEXT PRIMARY KEY, day TEXT NOT NULL, data TEXT NOT NULL, t INTEGER)',
 ];
 // kolom yang ditambahkan setelah tabel users dibuat (ringkasan pagi): ditambahkan sekali bila belum ada
-const USER_COLS = { digest: 'INTEGER NOT NULL DEFAULT 0', digest_day: 'TEXT', digest_req: 'INTEGER' };
+const USER_COLS = { digest: 'INTEGER NOT NULL DEFAULT 0', digest_day: 'TEXT', digest_req: 'INTEGER', pw: 'TEXT' };
 async function migrate(D) {
   const have = new Set(((await D.prepare('PRAGMA table_info(users)').all()).results || []).map(c => c.name));
   for (const [c, def] of Object.entries(USER_COLS)) if (!have.has(c)) await D.prepare(`ALTER TABLE users ADD COLUMN ${c} ${def}`).run();
@@ -92,7 +97,7 @@ const metaSet = (D, k, v) => run(D, 'INSERT INTO meta (k, v) VALUES (?, ?) ON CO
 
 const publicUser = u => u && ({
   id: u.id, email: u.email || null, telegram: u.tg_chat ? (u.tg_name || 'Telegram') : null,
-  notif_tg: !!u.notif_tg, notif_email: !!u.notif_email, digest: !!u.digest,
+  notif_tg: !!u.notif_tg, notif_email: !!u.notif_email, digest: !!u.digest, password: !!u.pw,
 });
 
 async function newSession(D, userId) {
@@ -229,6 +234,34 @@ async function tgWebhook(request, env, D) {
 }
 
 /* ---------------- email (Resend) ---------------- */
+/* ---------- kata sandi (PBKDF2-SHA256; iterasi disimpan di hash supaya bisa dinaikkan nanti) ---------- */
+// 25.000 iterasi ≈ 5 ms CPU: aman untuk batas CPU Workers gratis (10 ms). Percobaan salah dibatasi per email.
+const PW_ITER = 25000, PW_MIN = 8, PW_MAX = 200;
+const b64 = u8 => btoa(String.fromCharCode(...u8));
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function pbkdf2(password, salt, iter) {
+  const k = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: iter }, k, 256));
+}
+async function hashPw(password) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  return `pbkdf2$${PW_ITER}$${b64(salt)}$${b64(await pbkdf2(password, salt, PW_ITER))}`;
+}
+async function checkPw(password, stored) {
+  const [alg, iter, salt, hash] = String(stored || '').split('$');
+  if (alg !== 'pbkdf2' || !hash) { await pbkdf2(password, new Uint8Array(16), PW_ITER); return false; } // waktu sama walau akun tidak ada
+  const a = await pbkdf2(password, unb64(salt), +iter), b = unb64(hash);
+  let d = a.length ^ b.length; for (let i = 0; i < a.length; i++) d |= a[i] ^ (b[i] || 0);
+  return d === 0;
+}
+function pwError(pw) {
+  if (typeof pw !== 'string' || pw.length < PW_MIN) return `Kata sandi minimal ${PW_MIN} karakter.`;
+  if (pw.length > PW_MAX) return 'Kata sandi terlalu panjang.';
+  return null;
+}
+const failsOf = async (D, email) => (await one(D, "SELECT COUNT(*) AS n FROM codes WHERE kind = 'fail' AND email = ? AND created > ?", email, now() - 15 * 6e4)).n;
+const addFail = (D, email) => run(D, "INSERT INTO codes (code, kind, email, status, created, expires) VALUES (?, 'fail', ?, 'x', ?, ?)", randomId(12), email, now(), now() + 36e5);
+
 const EMAIL_RE = /^[^\s@<>"',;]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$/;
 async function sendEmail(env, to, subject, html, text) {
   try {
@@ -333,7 +366,7 @@ async function route(request, env, url) {
   const p = url.pathname.replace(/^\/api\/akun\/?/, '');
   const M = request.method;
   if (p === 'config') {
-    const out = { ok: true, db: !!env.DB, telegram: null, email: !!(env.DB && env.RESEND_API_KEY) };
+    const out = { ok: true, db: !!env.DB, telegram: null, email: !!(env.DB && env.RESEND_API_KEY), password: !!env.DB };
     if (env.DB && env.TG_BOT_TOKEN) { try { out.telegram = await ensureTelegram(env, await db(env)); } catch (e) { console.log('tg config', e && e.message); } }
     return json(out);
   }
@@ -406,7 +439,80 @@ async function route(request, env, url) {
     return json({ ok: true, token, user: publicUser(u) });
   }
 
+  /* ---------- email + kata sandi ---------- */
+  if (p === 'email/daftar' && M === 'POST') {
+    const d = await body(request);
+    const email = String(d.email || '').trim().toLowerCase();
+    if (!EMAIL_RE.test(email)) return fail('Format email tidak valid.');
+    const bad = pwError(d.password); if (bad) return fail(bad);
+    const owner = await one(D, 'SELECT * FROM users WHERE email = ?', email);
+    if (owner && (!user || owner.id !== user.id)) return fail(owner.pw ? 'Email ini sudah terdaftar. Silakan masuk, atau pakai "Lupa kata sandi".' : 'Email ini sudah terhubung ke akun lain. Masuk lewat akun itu (mis. Telegram), lalu atur kata sandi di menu Akun.', 409);
+    const pw = await hashPw(d.password);
+    if (user) { // tambahkan email + kata sandi ke akun yang sedang masuk (mis. akun Telegram)
+      if (user.email && user.email !== email) return fail('Akun ini sudah punya email lain.', 409);
+      await run(D, 'UPDATE users SET email = ?, pw = ? WHERE id = ?', email, pw, user.id);
+      return json({ ok: true, token: null, user: publicUser(await one(D, 'SELECT * FROM users WHERE id = ?', user.id)) });
+    }
+    const day = await one(D, 'SELECT COUNT(*) AS n FROM users WHERE created > ?', now() - 864e5);
+    if (day.n >= 500) return fail('Pendaftaran hari ini sedang ramai. Coba lagi besok atau masuk dengan Telegram.', 429);
+    const u = await createUser(D, { email });
+    await run(D, 'UPDATE users SET pw = ? WHERE id = ?', pw, u.id);
+    return json({ ok: true, token: await newSession(D, u.id), user: publicUser({ ...u, pw }) });
+  }
+  if (p === 'email/masuk' && M === 'POST') {
+    const d = await body(request);
+    const email = String(d.email || '').trim().toLowerCase();
+    if (!EMAIL_RE.test(email) || typeof d.password !== 'string' || d.password.length > PW_MAX) return fail('Email atau kata sandi salah.', 401);
+    if (await failsOf(D, email) >= 8) return fail('Terlalu banyak percobaan. Tunggu 15 menit, atau pakai "Lupa kata sandi".', 429);
+    const u = await one(D, 'SELECT * FROM users WHERE email = ?', email);
+    if (!(await checkPw(d.password, u && u.pw))) {
+      await addFail(D, email);
+      return fail(u && !u.pw ? 'Akun ini belum punya kata sandi. Masuk dengan Telegram, lalu atur kata sandi di menu Akun.' : 'Email atau kata sandi salah.', 401);
+    }
+    return json({ ok: true, token: await newSession(D, u.id), user: publicUser(u) });
+  }
+  if (p === 'email/lupa' && M === 'POST') {
+    const d = await body(request);
+    const email = String(d.email || '').trim().toLowerCase();
+    if (!EMAIL_RE.test(email)) return fail('Format email tidak valid.');
+    const generic = 'Kalau email itu terdaftar dan terhubung ke Telegram' + (env.RESEND_API_KEY ? ' atau bisa menerima email' : '') + ', tautan atur ulang kata sandi sudah dikirim (berlaku 30 menit).';
+    const u = await one(D, 'SELECT * FROM users WHERE email = ?', email);
+    if (!u) return json({ ok: true, message: generic });
+    const recent = await one(D, "SELECT COUNT(*) AS n FROM codes WHERE kind = 'reset' AND user_id = ? AND created > ?", u.id, now() - 36e5);
+    if (recent.n >= 3) return fail('Terlalu sering. Coba lagi 1 jam lagi.', 429);
+    const canTg = u.tg_chat && env.TG_BOT_TOKEN, canMail = !!env.RESEND_API_KEY;
+    if (!canTg && !canMail) return json({ ok: true, message: generic });
+    const code = randomId(24);
+    await run(D, "INSERT INTO codes (code, kind, email, user_id, status, created, expires) VALUES (?, 'reset', ?, ?, 'pending', ?, ?)", code, email, u.id, now(), now() + 30 * 6e4);
+    const link = `https://${hostOf(env)}/?reset=${code}`;
+    if (canTg) await tgSend(env, u.tg_chat, `🔑 Ada permintaan atur ulang kata sandi GetStock untuk <b>${escHtml(email)}</b>.\n\n<a href="${link}">Atur kata sandi baru</a> (berlaku 30 menit).\n\nKalau bukan kamu yang meminta, abaikan pesan ini.`);
+    else await sendEmail(env, email, 'Atur ulang kata sandi GetStock', mailWrap('Atur ulang kata sandi', `<p>Klik tombol di bawah untuk membuat kata sandi baru. Tautan berlaku 30 menit dan hanya bisa dipakai sekali.</p><p><a href="${link}" style="display:inline-block;background:#4F46E5;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:bold">Atur kata sandi baru</a></p><p style="color:#888;font-size:12px">Kalau kamu tidak meminta ini, abaikan saja email ini.</p>`), `Atur kata sandi baru (berlaku 30 menit):\n${link}`);
+    return json({ ok: true, message: generic });
+  }
+  if (p === 'email/reset' && M === 'POST') {
+    const d = await body(request);
+    const bad = pwError(d.password); if (bad) return fail(bad);
+    const c = await one(D, "SELECT * FROM codes WHERE code = ? AND kind = 'reset'", String(d.code || ''));
+    if (!c || c.status !== 'pending' || c.expires < now()) return fail('Tautan sudah kedaluwarsa atau sudah dipakai. Minta tautan baru lewat "Lupa kata sandi".', 410);
+    await run(D, "UPDATE codes SET status = 'used' WHERE code = ?", c.code);
+    await run(D, 'UPDATE users SET pw = ? WHERE id = ?', await hashPw(d.password), c.user_id);
+    await run(D, 'DELETE FROM sessions WHERE user_id = ?', c.user_id); // keluarkan sesi lama di perangkat lain
+    const u = await one(D, 'SELECT * FROM users WHERE id = ?', c.user_id);
+    if (!u) return fail('Akun tidak ditemukan.', 404);
+    return json({ ok: true, token: await newSession(D, u.id), user: publicUser(u) });
+  }
+
   if (!user) return fail('Silakan masuk dulu.', 401);
+
+  if (p === 'password' && M === 'POST') {
+    const d = await body(request);
+    const bad = pwError(d.password); if (bad) return fail(bad);
+    if (!user.email) return fail('Tambahkan email dulu.');
+    if (user.pw && !(await checkPw(String(d.old || ''), user.pw))) return fail('Kata sandi lama salah.', 401);
+    await run(D, 'UPDATE users SET pw = ? WHERE id = ?', await hashPw(d.password), user.id);
+    await run(D, 'DELETE FROM sessions WHERE user_id = ? AND hash != ?', user.id, user.shash); // sesi lain dikeluarkan
+    return json({ ok: true, user: publicUser({ ...user, pw: 'x' }) });
+  }
 
   if (p === 'me') {
     if (M === 'GET') return json({ ok: true, user: publicUser(user) });
@@ -427,11 +533,11 @@ async function route(request, env, url) {
   if (p === 'unlink' && M === 'POST') {
     const d = await body(request);
     if (d.what === 'telegram' && user.tg_chat) {
-      if (!user.email) return fail('Tambahkan email dulu sebelum memutus Telegram, supaya tetap bisa masuk.');
+      if (!user.email || (!user.pw && !env.RESEND_API_KEY)) return fail('Atur email dan kata sandi dulu sebelum memutus Telegram, supaya tetap bisa masuk.');
       await run(D, 'UPDATE users SET tg_chat = NULL, tg_name = NULL WHERE id = ?', user.id);
     } else if (d.what === 'email' && user.email) {
       if (!user.tg_chat) return fail('Hubungkan Telegram dulu sebelum menghapus email, supaya tetap bisa masuk.');
-      await run(D, 'UPDATE users SET email = NULL WHERE id = ?', user.id);
+      await run(D, 'UPDATE users SET email = NULL, pw = NULL WHERE id = ?', user.id);
     }
     return json({ ok: true, user: publicUser(await one(D, 'SELECT * FROM users WHERE id = ?', user.id)) });
   }
