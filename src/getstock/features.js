@@ -119,7 +119,7 @@ const chartOpts = {
 };
 
 /* ---------- router ---------- */
-const VIEWS = ['beranda', 'pasar', 'saham', 'multi', 'screener', 'gabungan', 'prediksi', 'valuasi', 'backtest', 'bandingkan', 'korelasi', 'kalender', 'portofolio'];
+const VIEWS = ['beranda', 'pasar', 'saham', 'multi', 'screener', 'gabungan', 'prediksi', 'valuasi', 'backtest', 'bandingkan', 'korelasi', 'kalender', 'portofolio', 'akun'];
 G.view = null;
 function show(v, fromOpen) {
   if (!VIEWS.includes(v)) v = 'beranda';
@@ -284,7 +284,7 @@ $('pfForm').addEventListener('submit', e => {
   if (ex) { // gabungkan: harga rata-rata tertimbang
     const tot = ex.lot + lot; ex.avg = (ex.avg * ex.lot + avg * lot) / tot; ex.lot = tot;
     toast(`${short(s)} digabung: ${tot} lot, rata-rata ${fmtNum(ex.avg, 'IDR')}.`);
-  } else pf.push({ s, lot, avg });
+  } else pf.push({ s, lot, avg, d: new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10) }); // d: tanggal mulai (WIB), dipakai grafik di halaman Akun
   store.set('pf', pf); e.target.reset(); renderPf(); refreshPf();
 });
 $('pfTable').addEventListener('click', e => {
