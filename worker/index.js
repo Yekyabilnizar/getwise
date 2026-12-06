@@ -10,7 +10,7 @@
  * GET /api/getstock/*  ->  data saham untuk halaman /getstock/ (lihat worker/getstock.js).
  */
 import { handleGetStock } from './getstock.js';
-import { stockIndex, stockPage, stockSitemap } from './saham.js';
+import { stockIndex, stockPage, stockSitemap, symbolList } from './saham.js';
 import { handleAkun, runAlerts } from './akun.js';
 
 const JENIS = {
@@ -116,6 +116,12 @@ async function serveStock(request, env, url, h, ctx) {
   if (p.startsWith('/getstock/') || p.startsWith('/static/') || p === '/favicon.ico') return env.ASSETS.fetch(request);
   if (p === '/robots.txt') return new Response(`User-agent: *\nAllow: /\n\nSitemap: https://${h.stock}/sitemap.xml\n`, { headers: { 'content-type': 'text/plain; charset=utf-8' } });
   if (p === '/sitemap.xml') return stockSitemap(env, url, h);
+  // alamat pendek: stock.getcomput.com/BBCA -> /saham/BBCA (4 huruf kapital = kode IDX, atau kode yang ada di daftar)
+  const sm = p.match(/^\/([A-Za-z0-9]{1,6})\/?$/);
+  if (sm) {
+    const code = sm[1].toUpperCase();
+    if (/^[A-Z]{4}$/.test(sm[1]) || (await symbolList(env, url)).some((s) => s.code === code)) return moved(`https://${h.stock}/saham/${code}`);
+  }
   return moved(`https://${h.wise}${p}${url.search}`);
 }
 

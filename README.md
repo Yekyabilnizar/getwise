@@ -36,6 +36,7 @@ Ubah `RULES` di `finance.js` (mis. batas upah JP tiap Maret), jalankan `node tes
 - Multi grafik (`src/getstock/multi.js`): 1, 2, atau 4 grafik (kiri atas, kanan atas, kiri bawah, kanan bawah), tiap panel punya kode saham & time frame sendiri; disimpan per pasar.
 - Backtest (`strategi.js` = mesin murni, `backtest.js` = tampilan): golden/death cross, EMA, RSI, MACD, Bollinger, breakout + stop loss/take profit; dibanding beli & tahan (CAGR, drawdown, win rate, Sharpe), biaya IDX 0,15%/0,25%.
 - Korelasi & sektor (`korelasi.js`): heatmap korelasi return harian (watchlist/pilihan sendiri) dan peta rotasi sektor vs indeks.
+- Halaman SEO per saham (`worker/saham.js`): `/saham/KODE` dan alamat pendek `/KODE`; 58 saham utama + emiten tambahan di `src/getstock/emiten-id.json` masuk sitemap; data Corporation, FAQ, dividen 12 bulan, tautan sektor/populer/sebelum-berikut. Kode BEI lain tetap bisa dibuka dan diindeks bila Yahoo punya datanya.
 - Kalender (`kalender.js`, API `/api/getstock/events`): ex-dividen, pembayaran dividen, laporan keuangan, stock split dari Yahoo; peringkat dividen 12 bulan. RUPS & IPO belum ada sumber gratis.
 - Berita & sentimen (`berita.js`, API `/api/getstock/news` di `worker/stockextra.js`): Google News RSS + Yahoo, nada judul dari kamus kata Indonesia/Inggris.
 - Tema gelap/terang: tombol di header, diingat di browser (`localStorage.theme`), semua grafik ikut berganti warna.
