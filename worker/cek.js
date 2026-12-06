@@ -209,9 +209,10 @@ async function partLain(sym, ctx) {
     let name = '';
     if (!isIndex(sym)) name = (await profile(sym, ctx).catch(() => null))?.name || '';
     const n = await news(sym, name, ctx);
-    if (!n.items.length) warn('tidak ada berita 30 hari terakhir');
+    const why = n.sources ? ` (Google ${n.sources.google} berita, status ${n.sources.googleStatus}; Yahoo ${n.sources.yahoo})` : '';
+    if (!n.items.length) warn('tidak ada berita 30 hari terakhir' + why);
     must(n.items.every(x => x.title && /^https?:/.test(x.link)), 'ada berita tanpa judul/tautan');
-    return `${n.items.length} berita (positif ${n.summary.pos}, negatif ${n.summary.neg}), terbaru ${n.items[0] ? day(n.items[0].time) : '–'}`;
+    return `${n.items.length} berita (positif ${n.summary.pos}, negatif ${n.summary.neg}), terbaru ${n.items[0] ? day(n.items[0].time) : '–'}${why}`;
   });
   return out;
 }

@@ -103,4 +103,24 @@ assert.ok(bad.every(x => x.status === 'fail') && /No data found/.test(bad[0].det
 // data terlalu pendek (saham baru IPO) → gagal yang jelas
 assert.match((await run('part=harga&symbol=BARU.JK'))[0].detail, /hanya 3 candle/);
 await assert.rejects(() => cekApi(new URLSearchParams('part=apa')), /part harus/);
+// berita: kueri gabungan kosong → dicoba lagi dengan kueri sederhana; sumber ikut dilaporkan
+const { news } = await import('../worker/stockextra.js');
+const realFetch = globalThis.fetch, gq = [];
+globalThis.fetch = async (u, init) => {
+  const url = new URL(typeof u === 'string' ? u : u.url);
+  if (url.hostname === 'news.google.com') {
+    const q = url.searchParams.get('q'); gq.push(q);
+    if (q.includes(' OR ')) return new Response('<rss><channel></channel></rss>');
+    return new Response('<rss><channel><item><title>Alamtri bagikan dividen - Kontan</title><link>https://k.co/2</link><pubDate>Fri, 04 Dec 2026 01:00:00 GMT</pubDate><source url="x">Kontan</source></item></channel></rss>');
+  }
+  if (url.pathname === '/v1/finance/search') return J({ quotes: [], news: [] });
+  return realFetch(u, init);
+};
+const nw = await news('ADRO.JK', 'PT Alamtri Resources Indonesia Tbk');
+assert.strictEqual(gq.length, 2, gq.join(' | '));
+assert.strictEqual(gq[1], '"Alamtri Resources Indonesia" when:30d');
+assert.strictEqual(nw.items.length, 1); assert.strictEqual(nw.items[0].tone, 'positif');
+assert.deepStrictEqual(nw.sources, { google: 1, yahoo: 0, googleStatus: 200 });
+globalThis.fetch = realFetch;
+
 console.log('cek.test.mjs: semua uji lolos');

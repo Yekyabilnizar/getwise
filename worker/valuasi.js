@@ -76,7 +76,7 @@ export async function financials(symbol, ctx) {
   symbol = String(symbol || '').trim().toUpperCase();
   if (!SYM.test(symbol) || symbol.startsWith('^')) throw err('Simbol tidak valid (indeks tidak punya laporan keuangan)', 400);
   const cache = typeof caches !== 'undefined' ? caches.default : null;
-  const key = new Request(`https://getstock.cache/financials1/${encodeURIComponent(symbol)}`);
+  const key = new Request(`https://getstock.cache/financials2/${encodeURIComponent(symbol)}`);
   if (cache) { const hit = await cache.match(key); if (hit) return hit.json(); }
 
   const [ts, px, prof] = await Promise.all([
