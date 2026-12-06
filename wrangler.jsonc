@@ -24,7 +24,8 @@
   "keep_vars": true,
   // Akun & sinkronisasi GetStock (worker/akun.js). Database dibuat otomatis saat deploy pertama (wrangler >= 4.45).
   "d1_databases": [{ "binding": "DB", "database_name": "getstock" }],
-  // Cek alert harga tiap 5 menit, kirim ke Telegram/email walau browser ditutup
-  "triggers": { "crons": ["*/5 * * * *"] },
+  // Cek alert harga tiap 5 menit, kirim ke Telegram/email walau browser ditutup.
+  // Tiap 10 menit: hitung ulang data screener gabungan untuk saham yang paling basi (worker/gabungan.js)
+  "triggers": { "crons": ["*/5 * * * *", "*/10 * * * *"] },
   "observability": { "enabled": true }
 }

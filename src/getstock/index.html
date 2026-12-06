@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="/getstock/valuasi.css">
 <link rel="stylesheet" href="/getstock/pola.css">
 <link rel="stylesheet" href="/getstock/risiko.css">
+<link rel="stylesheet" href="/getstock/gabungan.css">
 <script>try{document.documentElement.dataset.theme=JSON.parse(localStorage.getItem("theme")||'""')||"dark"}catch(e){}</script>
 </head>
 <body>
@@ -41,6 +42,7 @@
   <a href="#saham" data-v="saham" id="tabSaham">Grafik &amp; analisis</a>
   <a href="#multi" data-v="multi">Multi grafik</a>
   <a href="#screener" data-v="screener">Screener</a>
+  <a href="#gabungan" data-v="gabungan">Screener gabungan</a>
   <a href="#prediksi" data-v="prediksi">Prediksi</a>
   <a href="#valuasi" data-v="valuasi">Valuasi &amp; keuangan</a>
   <a href="#backtest" data-v="backtest">Backtest</a>
@@ -137,6 +139,51 @@
     </div>
     <div class="scroll card flush"><table class="tbl" id="scTable"></table></div>
     <p class="muted small">Screener membantu menyaring ide, bukan rekomendasi beli/jual. Data fundamental bisa kosong atau tertunda untuk sebagian saham.</p>
+  </div>
+
+  <!-- ============ SCREENER GABUNGAN ============ -->
+  <div class="view" id="v-gabungan" hidden>
+    <div class="vhead"><div><h1>Screener gabungan: fundamental + teknikal</h1><p class="muted">Saring semua saham sekaligus berdasarkan nilai wajar (margin of safety), Piotroski F-score, sinyal harian/mingguan/bulanan, pola candlestick &amp; grafik 10 hari terakhir, dan rating kekuatan relatif (RS) terhadap indeks. Klik baris untuk membuka grafik.</p></div></div>
+    <section class="sc-sec">
+      <h2>Kombinasi siap pakai</h2>
+      <div class="sc-cards" id="gbPresets"></div>
+    </section>
+    <form class="card gb-form" id="gbForm" onsubmit="return false">
+      <div class="filters">
+        <label>Margin of safety<select id="gbMos"><option value="">Semua</option><option value="0">≥ 0% (di bawah nilai wajar)</option><option value="15">≥ 15%</option><option value="30">≥ 30%</option><option value="50">≥ 50%</option><option value="-15">≤ −15% (di atas nilai wajar)</option><option value="-30">≤ −30%</option></select></label>
+        <label>Piotroski F-score<select id="gbF"><option value="">Semua</option><option value="8">≥ 8</option><option value="7">≥ 7 (kuat)</option><option value="6">≥ 6</option><option value="5">≥ 5</option><option value="4">≥ 4</option></select></label>
+        <label>Sinyal gabungan 3 timeframe<select id="gbSig"></select></label>
+        <label>Pola 10 hari terakhir<select id="gbPat"></select></label>
+        <label>Rating RS vs indeks<select id="gbRs"><option value="">Semua</option><option value="90">≥ 90</option><option value="80">≥ 80</option><option value="70">≥ 70</option><option value="50">≥ 50</option></select></label>
+      </div>
+      <div class="filters">
+        <label>Sektor<select id="gbSector"><option value="">Semua sektor</option></select></label>
+        <label><span>Nilai transaksi min. (<span id="gbLiqU">miliar Rp</span>/hari)</span><input id="gbLiq" type="number" min="0" step="any" inputmode="decimal" placeholder="mis. 5"></label>
+        <label>PER maks.<input id="gbPe" type="number" min="0" step="any" inputmode="decimal" placeholder="mis. 15"></label>
+        <label>ROE min. (%)<input id="gbRoe" type="number" step="any" inputmode="decimal" placeholder="mis. 10"></label>
+        <label>Cari<input id="gbQ" type="search" placeholder="Kode atau nama"></label>
+      </div>
+      <div class="gb-checks">
+        <label><input type="checkbox" id="gbAgree"> Sinyal searah di ketiga timeframe</label>
+        <label><input type="checkbox" id="gbTrend"> Uptrend (harga &gt; MA50 &gt; MA200)</label>
+        <label><input type="checkbox" id="gbFundOnly"> Hanya saham dengan data fundamental</label>
+        <button type="button" class="btn-s ghost2" id="gbReset">Hapus semua filter</button>
+      </div>
+      <p class="muted small" id="gbInfo">Memuat data…</p>
+      <p class="muted small" id="gbStatus"></p>
+      <button type="button" class="btn-s ghost2" id="gbFill" hidden></button>
+    </form>
+    <div class="scroll card flush"><table class="tbl gb-tbl" id="gbTable"></table></div>
+    <details class="card gb-help"><summary>Cara membaca kolom</summary>
+      <ul class="small">
+        <li><b>Nilai wajar</b>: median dari Graham number, DCF (asumsi bawaan), PER historis, dan PBV historis, sama seperti menu Valuasi &amp; keuangan. <b>MoS</b> (margin of safety) = 1 − harga / nilai wajar; positif berarti harga di bawah nilai wajar.</li>
+        <li><b>F-score</b>: Piotroski 0–9 dari dua laporan tahunan terakhir (angka kecil = jumlah kriteria yang datanya tersedia). Filter F-score hanya memakai saham dengan minimal 5 kriteria tersedia.</li>
+        <li><b>Sinyal (H·M·B)</b>: ringkasan 8 rata-rata bergerak + 6 osilator di timeframe harian, mingguan, dan bulanan, lalu digabung dengan bobot sama.</li>
+        <li><b>Pola 10 hari</b>: pola candlestick dan grafik yang muncul di 10 candle harian terakhir. Hijau = bullish, merah = bearish.</li>
+        <li><b>RS</b>: rating kekuatan relatif 1–99 terhadap IHSG/S&amp;P 500 selama 1 tahun (kuartal terakhir berbobot 40%), diperingkat di antara saham dalam daftar.</li>
+      </ul>
+    </details>
+    <p class="muted small">Screener gabungan membantu menyaring ide, <b>bukan rekomendasi</b> beli/jual. Data dari Yahoo Finance dan bisa tertunda, kosong, atau keliru untuk sebagian saham; selalu cek laporan keuangan dan grafiknya sendiri.</p>
   </div>
 
   <!-- ============ PREDIKSI ============ -->
@@ -443,6 +490,7 @@
 <script src="/getstock/draw.js"></script>
 <script src="/getstock/pola.js"></script>
 <script src="/getstock/pola-ui.js"></script>
+<script src="/getstock/gabungan.js"></script>
 <script src="/getstock/ticker.js"></script>
 <script src="/getstock/akun.js"></script>
 </body>

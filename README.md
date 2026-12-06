@@ -78,3 +78,10 @@ Ubah `RULES` di `finance.js` (mis. batas upah JP tiap Maret), jalankan `node tes
 - Cron Trigger `*/5 * * * *` (`runAlerts`): cek harga alert aktif selama jam bursa (IDX/AS; kripto/valas kapan saja), maks. 30 simbol & 15 notifikasi per putaran, lalu kirim ke Telegram/email. Alert yang tercapai dicatat di tabel `hits` supaya tidak terkirim dua kali; "Aktifkan lagi" memberi `armed` baru.
 - Pengaturan Worker: Secret `TG_BOT_TOKEN` (wajib untuk Telegram; webhook & menu bot dipasang otomatis), Secret `RESEND_API_KEY` dan Text `MAIL_FROM` (opsional, untuk email).
 - Perintah bot: `/alert` (daftar alert aktif), `/mati`, `/nyala`.
+
+## Screener gabungan (fundamental + teknikal)
+- Menu **Screener gabungan** (`src/getstock/gabungan.js` + `gabungan.css`): saring semua saham di `symbols.json` (±278 IDX + ±51 AS) sekaligus dengan margin of safety nilai wajar, Piotroski F-score, sinyal harian/mingguan/bulanan, pola 10 hari terakhir, rating RS vs IHSG/S&P 500, plus sektor, nilai transaksi, PER, ROE, dan uptrend. Ada 6 kombinasi siap pakai; filter disimpan di localStorage (`gbF`).
+- Data dihitung di Worker (`worker/gabungan.js`) memakai modul yang sama dengan halaman (`pola.js`, `valuasi-calc.js`, `risiko.js`) dan disimpan di tabel D1 `screen` (dibuat otomatis). Teknikal basi setelah 6 jam, fundamental setelah 3 hari; rating RS dan MoS dihitung saat dibaca.
+- `GET /api/getstock/gabungan?market=id|us` (semua baris, satu kueri) dan `GET /api/getstock/gabungan/hitung?symbols=A,B` (maks. 2, hitung sekarang). Halaman otomatis menghitung bila yang belum ada ≤ 12 saham; selebihnya ada tombol.
+- Cron Trigger `*/10 * * * *` (`refreshGabungan`) memperbarui saham paling basi dalam anggaran subrequest per putaran (Var opsional `GABUNGAN_BUDGET`, bawaan 40; naikkan di paket berbayar supaya pengisian awal lebih cepat). Dengan bawaan, pengisian awal ±330 saham butuh beberapa jam.
+- Uji: `node tests/gabungan.test.mjs`.
