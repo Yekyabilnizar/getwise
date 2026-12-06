@@ -72,3 +72,4 @@
 .ak-lab input:focus{outline:2px solid var(--acc);outline-offset:0}
 .ak-tbl td{padding:9px 12px}
 .pf-d{height:32px;padding:0 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit;font-size:13px}
+.ak-iv{margin:0 0 10px}
