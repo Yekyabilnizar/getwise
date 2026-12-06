@@ -38,9 +38,41 @@ CONFIG = dict(
     adsense=os.environ.get("ADSENSE", ""),          # contoh: ca-pub-7815801753925125
     ga=os.environ.get("GA_ID", ""),                 # contoh: G-XXXXXXXXXX
     gsc=os.environ.get("GSC_VERIFY", ""),           # kode verifikasi Google Search Console (meta tag)
-    email=os.environ.get("CONTACT_EMAIL", "halo@getwise.id"),
+    # `or` juga menangani variabel yang ada tetapi kosong (mis. vars.CONTACT_EMAIL belum diisi di GitHub)
+    email=(os.environ.get("CONTACT_EMAIL") or "").strip(),
 )
 RULES_UPDATED = {"id": "27 November 2026", "en": "27 November 2026"}
+# Tanggal isi situs terakhir diubah (ISO). Dipakai untuk <lastmod> sitemap dan dateModified, jadi ubah hanya saat isi benar-benar berubah.
+SITE_UPDATED = "2026-11-27"
+PUBLISHED = "2026-11-01"   # perkiraan tanggal terbit pertama artikel bila artikel tidak punya `published`
+MONTHS = {m: i + 1 for i, m in enumerate("januari februari maret april mei juni juli agustus september oktober november desember".split())}
+MONTHS.update({m: i + 1 for i, m in enumerate("january february march april may june july august september october november december".split())})
+
+
+def iso(date):
+    """'27 November 2026' -> '2026-11-27' (kosong bila tidak terbaca)."""
+    try:
+        d, m, y = date.split()
+        return f"{int(y):04d}-{MONTHS[m.lower()]:02d}-{int(d):02d}"
+    except (ValueError, KeyError, AttributeError):
+        return ""
+
+
+# Deskripsi halaman statis (Tentang, Kontak, dst.) supaya tidak sekadar "Judul – GetWise".
+PAGE_DESC = {
+    "id": {
+        "tentang": "Tentang GetWise: kalkulator keuangan gratis untuk orang Indonesia, dibuat sesuai aturan resmi PPh 21, BPJS, dan perbankan, dengan rumus yang selalu ditampilkan.",
+        "kontak": "Hubungi tim GetWise untuk saran, laporan kesalahan hitung, atau usulan kalkulator keuangan baru. Cara tercepat lewat formulir masukan.",
+        "privasi": "Kebijakan privasi GetWise: angka yang Anda isi di kalkulator tidak dikirim ke server, plus penjelasan cookie, Google Analytics, dan iklan AdSense.",
+        "syarat": "Syarat penggunaan dan penafian GetWise: hasil kalkulator adalah simulasi dan informasi umum, bukan nasihat keuangan, pajak, atau hukum.",
+    },
+    "en": {
+        "tentang": "About GetWise: free personal finance calculators for Indonesia, built on the official PPh 21, BPJS, and banking rules, with every formula shown.",
+        "kontak": "Contact the GetWise team with suggestions, calculation error reports, or ideas for new finance calculators. The quickest way is the feedback form.",
+        "privasi": "GetWise privacy policy: numbers you enter in the calculators never leave your device, plus how cookies, Google Analytics, and AdSense ads work.",
+        "syarat": "GetWise terms of use and disclaimer: calculator results are simulations and general information, not financial, tax, or legal advice.",
+    },
+}
 CH = re.compile(r"\[\[(CH_\w+)\]\]")
 
 
@@ -111,6 +143,15 @@ def localized(lang):
 CALCS_BY_ID = {c["id"]: c for c in CALCS}
 
 
+def contact(body, lang, fb):
+    """Tanpa CONTACT_EMAIL, ganti tautan email kosong (mailto:) dengan tautan ke formulir masukan."""
+    if CONFIG["email"]:
+        return body
+    body = re.sub(r"<p>📧 Email: <a href=\"mailto:\{email\}\">\{email\}</a></p>\n?", "", body)
+    form = "formulir masukan" if lang == "id" else "feedback form"
+    return body.replace('<a href="mailto:{email}">{email}</a>', f'<a href="{fb}">{form}</a>')
+
+
 def og(lang, name):
     """Alamat gambar pratinjau per halaman (dibuat oleh tools/make_og.py); kosong bila belum ada."""
     return f"/static/og/{lang}/{name}.jpg" if (ROOT / "static/og" / lang / f"{name}.jpg").exists() else ""
@@ -144,13 +185,17 @@ def main():
     syms += [dict(code=x["code"], name=x["name"], sector=x["sector"], market="id") for x in extra if x["code"] not in known]
     (DIST / "getstock" / "symbols.json").write_text(json.dumps(syms, ensure_ascii=False), encoding="utf-8")
     name = CONFIG["name1"] + CONFIG["name2"]
-    urls = []
+    urls, alts, mods = [], {}, {}
 
     def write(path, html):
         out = DIST / path.strip("/") / "index.html" if path != "/" else DIST / "index.html"
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(html, encoding="utf-8")
         urls.append(path)
+        alts[path] = dict(re.findall(r'<link rel="alternate" hreflang="(\w+)" href="' + re.escape(CONFIG["base"]) + r'([^"]*)"', html))
+        m = re.search(r'"dateModified": "([\d-]+)"', html)
+        if m:
+            mods[path] = m.group(1)
 
     for lang in LANGS:
         t = T[lang]
@@ -168,7 +213,9 @@ def main():
                             ensure_ascii=False)
         common = dict(cfg=CONFIG, cats=cats, v=v, rules_updated=RULES_UPDATED[lang], search=search, all_calcs=calcs, all_articles=arts,
                       foot_articles=arts[::-1][:6], t=t, lang=lang, home_url=home_url, guides_url=GUIDES[lang], purl=purl)
-        org = {"@context": "https://schema.org", "@type": "WebSite", "name": name, "url": CONFIG["base"] + home_url, "inLanguage": inlang}
+        org = {"@context": "https://schema.org", "@type": "WebSite", "name": name, "url": CONFIG["base"] + home_url, "inLanguage": inlang,
+               "publisher": {"@type": "Organization", "name": name, "url": CONFIG["base"] + "/", "logo": CONFIG["base"] + "/static/img/icon-512.png",
+                             "parentOrganization": {"@type": "Organization", "name": "GetComput", "url": CONFIG["comput"] + "/"}}}
 
         write(home_url, env.get_template("index.html").render(
             **common, calcs=calcs, articles=arts[::-1][:8], n_articles=len(arts), p=photo("home") | ({"credit": "Photo"} if lang == "en" else {}),
@@ -199,22 +246,28 @@ def main():
         for a in arts:
             path = a["url"]
             ld = {"@context": "https://schema.org", "@type": "Article", "headline": a["title"], "description": a["desc"], "inLanguage": inlang,
-                  "image": CONFIG["base"] + (og(lang, "a-" + a.get("id_slug", a["slug"])) or "/static/img/og.png"), "dateModified": "2026-11-27", "author": {"@type": "Organization", "name": name},
+                  "image": CONFIG["base"] + (og(lang, "a-" + a.get("id_slug", a["slug"])) or "/static/img/og.png"), "datePublished": a.get("published", PUBLISHED), "dateModified": iso(a.get("date", "")) or SITE_UPDATED,
+                  "author": {"@type": "Organization", "name": name, "url": CONFIG["base"] + purl["tentang"]},
                   "publisher": {"@type": "Organization", "name": name, "logo": {"@type": "ImageObject", "url": CONFIG["base"] + "/static/img/icon-512.png"}},
                   "mainEntityOfPage": CONFIG["base"] + path}
+            ld_bc = {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
+                {"@type": "ListItem", "position": 1, "name": t["home"], "item": CONFIG["base"] + home_url},
+                {"@type": "ListItem", "position": 2, "name": t["guides"], "item": CONFIG["base"] + GUIDES[lang]},
+                {"@type": "ListItem", "position": 3, "name": a["h1"], "item": CONFIG["base"] + path}]}
             others = ([x for x in arts if x is not a and x["cat"] == a["cat"]] + [x for x in arts if x is not a and x["cat"] != a["cat"]])[:5]
             write(path, env.get_template("article.html").render(
                 **common, a=a, p=a["photo"], calc=byid[a["calc"]], others=others, path=path, og_img=og(lang, "a-" + a.get("id_slug", a["slug"])), alt=a["alt"], page_cat="panduan",
-                title=a["title"], description=a["desc"], jsonld=[json.dumps(ld, ensure_ascii=False)]))
+                title=a["title"], description=a["desc"], jsonld=[json.dumps(x, ensure_ascii=False) for x in (ld, ld_bc)],
+                og_type="article", published=ld["datePublished"], modified=ld["dateModified"]))
 
         pc = photo("city") | ({"credit": "Photo"} if lang == "en" else {})
         for key, (h1, body) in pages.items():
             path = purl[key]
-            desc = f"{h1} – {name}, " + ("kalkulator keuangan Indonesia." if lang == "id" else "Indonesian finance calculators.")
+            desc = PAGE_DESC[lang].get(key) or f"{h1} – {name}, " + ("kalkulator keuangan Indonesia." if lang == "id" else "Indonesian finance calculators.")
             write(path, env.get_template("page.html").render(
                 **common, p=pc, path=path, alt={lg: page_url(lg, key) for lg in LANGS}, page_cat=None, jsonld=[], h1=h1,
                 title=f"{h1} – {name}", description=desc,
-                body=body.format(name=name, email=CONFIG["email"], updated=RULES_UPDATED[lang], fb=purl["masukan"], home=home_url)))
+                body=contact(body, lang, purl["masukan"]).format(name=name, email=CONFIG["email"], updated=RULES_UPDATED[lang], fb=purl["masukan"], home=home_url)))
 
         path = purl["masukan"]
         write(path, env.get_template("masukan.html").render(
@@ -222,12 +275,15 @@ def main():
             title=f"{t['fb_title']} – {name}", description=f"{t['fb_desc']} {name}."))
 
         html = env.get_template("page.html").render(**common, p=pc, path=PREFIX[lang] + "/404.html", alt={lg: PREFIX[lg] + "/" for lg in LANGS}, page_cat=None,
-                                                     jsonld=[], h1=t["nf_h1"], title=f"{t['nf_h1']} – {name}", description=t["nf_h1"], body=t["nf_body"])
+                                                     jsonld=[], h1=t["nf_h1"], title=f"{t['nf_h1']} – {name}", description=t["nf_h1"], body=t["nf_body"], noindex=True)
         (DIST / PREFIX[lang].strip("/") / "404.html").write_text(html, encoding="utf-8")
 
-    today = time.strftime("%Y-%m-%d")
-    sm = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
-    sm += [f"<url><loc>{CONFIG['base']}{u}</loc><lastmod>{today}</lastmod></url>" for u in urls]
+    # lastmod = tanggal isi terakhir berubah, bukan tanggal build (Google mengabaikan lastmod yang selalu "hari ini")
+    sm = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">']
+    for u in urls:
+        links = "".join(f'<xhtml:link rel="alternate" hreflang="{lg}" href="{CONFIG["base"]}{x}"/>' for lg, x in alts[u].items())
+        links += f'<xhtml:link rel="alternate" hreflang="x-default" href="{CONFIG["base"]}{alts[u]["id"]}"/>'
+        sm.append(f"<url><loc>{CONFIG['base']}{u}</loc><lastmod>{mods.get(u, SITE_UPDATED)}</lastmod>{links}</url>")
     sm.append("</urlset>")
     (DIST / "sitemap.xml").write_text("\n".join(sm), encoding="utf-8")
     (DIST / "robots.txt").write_text(f"User-agent: *\nAllow: /\n\nSitemap: {CONFIG['base']}/sitemap.xml\n", encoding="utf-8")

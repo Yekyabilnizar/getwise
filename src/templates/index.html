@@ -29,7 +29,7 @@
 <div class="cat-h"><h2>{{ t.guides_h }}</h2><span>{{ t.guides_sub }}</span><a class="more" href="{{ guides_url }}">{{ t.see_all }}</a></div>
 <div class="grid g4">{% for a in articles %}{% include "_acard.html" %}{% endfor %}</div>
 </section>
-<section class="band ph">{{ ph.bg(city) }}<div class="band-in"><div><h2>{{ t.band_h }}</h2><p>{{ t.band_p }}</p></div><div class="band-btns"><a class="btn gold" href="{{ thp_url }}">{{ t.band_b1 }}</a><a class="btn ghost" href="{{ guides_url }}">{{ t.band_b2 }}</a></div></div></section>
+<section class="band ph">{{ ph.bg(city, lazy=True) }}<div class="band-in"><div><h2>{{ t.band_h }}</h2><p>{{ t.band_p }}</p></div><div class="band-btns"><a class="btn gold" href="{{ thp_url }}">{{ t.band_b1 }}</a><a class="btn ghost" href="{{ guides_url }}">{{ t.band_b2 }}</a></div></div></section>
 <div class="grid two" style="margin-top:34px">
   <div class="card why"><h2>{{ t.why_h }} {{ cfg.name1 }}{{ cfg.name2 }}?</h2>
     <ul class="ticks">{% for h, d in t.why %}<li><b>{{ h }}</b>: {{ d }}</li>{% endfor %}</ul></div>

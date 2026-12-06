@@ -6,9 +6,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ title }}</title>
 <meta name="description" content="{{ description }}">
+{% if noindex %}<meta name="robots" content="noindex">
+{% endif %}
 <link rel="canonical" href="{{ cfg.base }}{{ path }}">
-<meta property="og:type" content="website"><meta property="og:title" content="{{ title }}"><meta property="og:description" content="{{ description }}">
-<meta property="og:url" content="{{ cfg.base }}{{ path }}">{% set ogi = cfg.base ~ (og_img or "/static/img/og.png") %}<meta property="og:image" content="{{ ogi }}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="{{ title }}"><meta name="twitter:image" content="{{ ogi }}"><meta property="og:locale" content="{{ t.og_locale }}">
+<meta property="og:type" content="{{ og_type or 'website' }}"><meta property="og:title" content="{{ title }}"><meta property="og:description" content="{{ description }}">
+<meta property="og:url" content="{{ cfg.base }}{{ path }}">{% set ogi = cfg.base ~ (og_img or "/static/img/og.png") %}<meta property="og:image" content="{{ ogi }}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="{{ title }}"><meta name="twitter:image" content="{{ ogi }}"><meta property="og:locale" content="{{ t.og_locale }}"><meta property="og:site_name" content="{{ cfg.name1 }}{{ cfg.name2 }}">{% if og_type == "article" %}<meta property="article:published_time" content="{{ published }}"><meta property="article:modified_time" content="{{ modified }}">{% endif %}
 {% for lg, u in alt.items() %}<link rel="alternate" hreflang="{{ lg }}" href="{{ cfg.base }}{{ u }}">
 {% endfor %}<link rel="alternate" hreflang="x-default" href="{{ cfg.base }}{{ alt.id }}">
 <meta name="twitter:card" content="summary_large_image">
@@ -45,7 +47,7 @@
   <div class="stock-cta"><div><b>📈 {{ t.stock_h }}</b><span>{{ t.stock_p }}</span></div><a class="btn gold" href="{{ cfg.stock }}/">{{ t.stock_b }}</a></div>
   <p class="fnote">{{ t.foot_note }} {{ rules_updated }}. © 2026 {{ cfg.name1 }}{{ cfg.name2 }}.</p>
 </div></footer>
-<div class="gcfam"><div class="gcfam-in"><span class="gcfam-k">{{ t.family_k }}</span><a href="{{ cfg.comput }}/"><img src="/static/img/brand/getcomput.svg" alt="">GetComput <small>{{ t.fam_comput }}</small></a><a href="{{ cfg.base }}/" class="on" aria-current="true"><img src="/static/img/brand/getwise.svg" alt="">GetWise <small>{{ t.fam_wise }}</small></a><a href="{{ cfg.stock }}/"><img src="/static/img/brand/getstock.svg" alt="">GetStock <small>{{ t.fam_stock }}</small></a></div></div>
+<div class="gcfam"><div class="gcfam-in"><span class="gcfam-k">{{ t.family_k }}</span><a href="{{ cfg.comput }}/"><img src="/static/img/brand/getcomput.svg" alt="" width="16" height="16">GetComput <small>{{ t.fam_comput }}</small></a><a href="{{ cfg.base }}/" class="on" aria-current="true"><img src="/static/img/brand/getwise.svg" alt="" width="16" height="16">GetWise <small>{{ t.fam_wise }}</small></a><a href="{{ cfg.stock }}/"><img src="/static/img/brand/getstock.svg" alt="" width="16" height="16">GetStock <small>{{ t.fam_stock }}</small></a></div></div>
 <button class="totop" id="totop" aria-label="{{ t.totop }}">↑</button>
 <script>window.SEARCH={{ search|safe }};</script>
 <script src="/static/js/finance.js?v={{ v }}"></script>
