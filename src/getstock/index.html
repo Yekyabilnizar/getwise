@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="/getstock/style.css">
 <link rel="stylesheet" href="/getstock/akun.css">
 <link rel="stylesheet" href="/getstock/pola.css">
+<link rel="stylesheet" href="/getstock/risiko.css">
 <script>try{document.documentElement.dataset.theme=JSON.parse(localStorage.getItem("theme")||'""')||"dark"}catch(e){}</script>
 </head>
 <body>
@@ -42,7 +43,7 @@
   <a href="#prediksi" data-v="prediksi">Prediksi</a>
   <a href="#backtest" data-v="backtest">Backtest</a>
   <a href="#bandingkan" data-v="bandingkan">Bandingkan</a>
-  <a href="#korelasi" data-v="korelasi">Korelasi &amp; sektor</a>
+  <a href="#korelasi" data-v="korelasi">Korelasi &amp; kekuatan</a>
   <a href="#kalender" data-v="kalender">Kalender</a>
   <a href="#portofolio" data-v="portofolio">Portofolio &amp; alert</a>
   <a href="/belajar/">Belajar saham</a>
@@ -183,7 +184,7 @@
 
   <!-- ============ KORELASI & SEKTOR ============ -->
   <div class="view" id="v-korelasi" hidden>
-    <div class="vhead"><div><h1>Korelasi &amp; rotasi sektor</h1><p class="muted">Lihat saham mana yang bergerak bersama (penting untuk diversifikasi) dan sektor mana yang sedang memimpin pasar.</p></div></div>
+    <div class="vhead"><div><h1>Korelasi, sektor &amp; kekuatan relatif</h1><p class="muted">Lihat saham mana yang bergerak bersama (penting untuk diversifikasi), sektor dan saham mana yang memimpin pasar, serta pola musiman tiap bulan.</p></div></div>
     <section class="card">
       <h2>Heatmap korelasi</h2>
       <div class="kr-ctl">
@@ -198,6 +199,24 @@
       <h2>Rotasi sektor</h2>
       <div class="kr-rot"><div id="krRot" class="kr-rrg"></div><div class="scroll"><table class="tbl" id="krRotTable"></table></div></div>
       <p class="muted small" id="krRotNote"></p>
+    </section>
+    <section class="card" id="rsCard">
+      <h2>Kekuatan relatif vs indeks</h2>
+      <p class="muted small">Peringkat saham yang paling kuat dibanding indeks. Klik judul kolom untuk mengurutkan, klik baris untuk membuka grafik.</p>
+      <div class="kr-ctl">
+        <label class="pd-m">Saham<select id="rsSrc"><option value="uni">Semua saham pilihan</option><option value="watch">Watchlist saya</option></select></label>
+        <input id="rsQ" class="kd-q" placeholder="Cari kode" aria-label="Cari saham di peringkat kekuatan relatif">
+      </div>
+      <div class="scroll rs-scroll"><table class="tbl" id="rsTable"></table></div>
+      <p class="muted small" id="rsNote"></p>
+    </section>
+    <section class="card" id="msCard">
+      <h2>Pola musiman bulanan</h2>
+      <form id="msForm" class="kr-ctl">
+        <label class="pd-m">Kode<input id="msSym" list="uniList" placeholder="BBCA" autocomplete="off" spellcheck="false"></label>
+        <button class="btn-s" type="submit">Tampilkan</button>
+      </form>
+      <div id="msOut"></div>
     </section>
   </div>
 
@@ -245,6 +264,15 @@
       <div class="scroll"><table class="tbl" id="pfTable"></table></div>
       <div class="alloc" id="pfAlloc"></div>
       <p class="muted small">1 lot = 100 lembar untuk saham IDX. Untuk saham luar negeri, isi jumlah lembar dibagi 100.</p>
+    </section>
+    <section class="card" id="rkCard">
+      <h2>Analisis risiko portofolio</h2>
+      <div class="kr-ctl">
+        <div class="seg" id="rkRange" role="group" aria-label="Periode data"><button type="button" data-r="6mo">6 bln</button><button type="button" data-r="1y">1 thn</button><button type="button" data-r="2y">2 thn</button></div>
+        <label class="pd-m">Bunga bebas risiko/thn<input id="rkRf" type="number" min="0" max="30" step="0.25" inputmode="decimal"></label>
+        <label class="pd-m">Porsi maks. per saham<select id="rkCap"><option value="0.3">30%</option><option value="0.4">40%</option><option value="0.5">50%</option><option value="1">Tanpa batas</option></select></label>
+      </div>
+      <div id="rkOut"></div>
     </section>
     <section class="card">
       <h2>Alert harga</h2>
@@ -373,6 +401,8 @@
 <script src="/getstock/strategi.js"></script>
 <script src="/getstock/backtest.js"></script>
 <script src="/getstock/korelasi.js"></script>
+<script src="/getstock/risiko.js"></script>
+<script src="/getstock/risiko-ui.js"></script>
 <script src="/getstock/kalender.js"></script>
 <script src="/getstock/berita.js"></script>
 <script src="/getstock/draw.js"></script>
