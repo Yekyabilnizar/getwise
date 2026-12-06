@@ -58,3 +58,17 @@
 #v-akun .card+.card{margin-top:14px}
 @media (max-width:640px){.ak-chart{height:240px}}
 .ak-acts #akSave:disabled{opacity:.45;cursor:default;box-shadow:none}
+/* foto profil & edit profil */
+.akun-btn.has-img{padding:0;overflow:visible;background:transparent}
+.akun-img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
+.ak-av.img{padding:0;overflow:hidden;background:var(--chip)}.ak-av.img img{width:100%;height:100%;object-fit:cover;display:block}
+.ak-av.big{width:96px;height:96px;font-size:38px}.ak-av.big svg{width:48px;height:48px}
+.ak-edit{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap;width:100%}
+.ak-ed-f{display:flex;flex-direction:column;gap:8px;flex:1 1 260px;min-width:0}
+.ak-ed-ph{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.ak-file{display:inline-flex;align-items:center;cursor:pointer;height:36px}
+.ak-lab{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut)}
+.ak-lab input{height:40px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px;max-width:320px}
+.ak-lab input:focus{outline:2px solid var(--acc);outline-offset:0}
+.ak-tbl td{padding:9px 12px}
+.pf-d{height:32px;padding:0 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit;font-size:13px}
