@@ -280,17 +280,28 @@ $('pfForm').addEventListener('submit', e => {
   e.preventDefault();
   const s = pfSym($('pfSym').value), lot = num($('pfLot').value), avg = num($('pfAvg').value);
   if (!s || !lot || lot <= 0 || avg == null || avg < 0) return;
+  // d: tanggal mulai memegang saham (WIB), dipakai grafik nilai portofolio di halaman Akun
+  const today = pfToday(), d = $('pfDate').value && $('pfDate').value <= today ? $('pfDate').value : today;
   const ex = pf.find(h => h.s === s);
-  if (ex) { // gabungkan: harga rata-rata tertimbang
+  if (ex) { // gabungkan: harga rata-rata tertimbang, tanggal mulai = yang paling awal
     const tot = ex.lot + lot; ex.avg = (ex.avg * ex.lot + avg * lot) / tot; ex.lot = tot;
+    if (!ex.d || d < ex.d) ex.d = d;
     toast(`${short(s)} digabung: ${tot} lot, rata-rata ${fmtNum(ex.avg, 'IDR')}.`);
-  } else pf.push({ s, lot, avg, d: new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10) }); // d: tanggal mulai (WIB), dipakai grafik di halaman Akun
+  } else pf.push({ s, lot, avg, d });
   store.set('pf', pf); e.target.reset(); renderPf(); refreshPf();
+});
+const pfToday = () => new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
+$('pfDate').max = pfToday();
+$('pfTable').addEventListener('change', e => {
+  const i = e.target.closest('[data-d]'); if (!i) return;
+  const h = pf.find(x => x.s === i.dataset.d); if (!h) return;
+  h.d = i.value && i.value <= pfToday() ? i.value : pfToday(); i.value = h.d;
+  store.set('pf', pf); toast(`Tanggal mulai ${short(h.s)} disimpan.`);
 });
 $('pfTable').addEventListener('click', e => {
   const b = e.target.closest('[data-rm]');
   if (b) { pf = pf.filter(h => h.s !== b.dataset.rm); store.set('pf', pf); renderPf(); refreshPf(); return; }
-  const tr = e.target.closest('tr[data-s]'); if (tr && !e.target.closest('button')) G.open(tr.dataset.s);
+  const tr = e.target.closest('tr[data-s]'); if (tr && !e.target.closest('button, input')) G.open(tr.dataset.s);
 });
 $('alForm').addEventListener('submit', e => {
   e.preventDefault();
@@ -331,6 +342,7 @@ window.addEventListener('storage', e => {
 });
 let pfPrev = {};
 function renderPf() {
+  if (document.activeElement && document.activeElement.classList.contains('pf-d')) return; // jangan ganggu yang sedang mengubah tanggal
   const stamp = $('pfAt');
   if (stamp) stamp.textContent = pfAt ? 'Harga diperbarui ' + pfAt.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' · otomatis tiap 15 detik' : (pf.length ? 'Memuat harga…' : '');
   let tv = 0, tc = 0, td = 0;
@@ -348,9 +360,9 @@ function renderPf() {
     ['Nilai portofolio', fmtRpFull(tv), ''], ['Modal', fmtRpFull(tc), ''],
     ['Untung/rugi', `${fmtRpFull(tpl)} <small>(${fmtPct(pct(tv, tc))})</small>`, cls(tpl)], ['Hari ini', fmtRpFull(td), cls(td)],
   ].map(([k, v, c]) => `<div class="card kpi"><span class="muted small">${k}</span><b class="${c}">${v}</b></div>`).join('') : '';
-  $('pfTable').innerHTML = pf.length ? `<thead><tr><th>Kode</th><th class="n">Lot</th><th class="n">Harga rata²</th><th class="n">Harga terakhir</th><th class="n">Nilai</th><th class="n">Untung/rugi</th><th class="n">Hari ini</th><th class="n">Porsi</th><th></th></tr></thead><tbody>${
+  $('pfTable').innerHTML = pf.length ? `<thead><tr><th>Kode</th><th class="n">Lot</th><th class="n">Harga rata²</th><th>Mulai</th><th class="n">Harga terakhir</th><th class="n">Nilai</th><th class="n">Untung/rugi</th><th class="n">Hari ini</th><th class="n">Porsi</th><th></th></tr></thead><tbody>${
     rows.map(r => `<tr data-s="${esc(r.h.s)}"><td><b>${esc(short(r.h.s))}</b><span class="nm">${esc(INFO[r.h.s]?.name || r.q.name || '')}</span></td>
-      <td class="n">${fmtNum(r.h.lot, '', 0)}</td><td class="n">${fmtNum(r.h.avg, r.cur)}</td><td class="n${pfPrev[r.h.s] != null && r.price != null && r.price !== pfPrev[r.h.s] ? (r.price > pfPrev[r.h.s] ? ' flash-up' : ' flash-dn') : ''}">${fmtNum(r.price, r.cur)}</td>
+      <td class="n">${fmtNum(r.h.lot, '', 0)}</td><td class="n">${fmtNum(r.h.avg, r.cur)}</td><td><input type="date" class="pf-d" data-d="${esc(r.h.s)}" value="${esc(r.h.d || '')}" max="${pfToday()}" aria-label="Tanggal mulai ${esc(short(r.h.s))}"></td><td class="n${pfPrev[r.h.s] != null && r.price != null && r.price !== pfPrev[r.h.s] ? (r.price > pfPrev[r.h.s] ? ' flash-up' : ' flash-dn') : ''}">${fmtNum(r.price, r.cur)}</td>
       <td class="n">${fmtMoney(r.val, r.cur)}</td><td class="n ${cls(r.pl)}">${fmtMoney(r.pl, r.cur)}<span class="nm">${fmtPct(pct(r.val, r.cost))}</span></td>
       <td class="n ${cls(r.day)}">${fmtMoney(r.day, r.cur)}</td><td class="n">${tv && r.idr && r.val != null ? fmtNum(r.val / tv * 100, '', 1) + '%' : '—'}</td>
       <td><button type="button" class="xbtn" data-rm="${esc(r.h.s)}" aria-label="Hapus ${esc(r.h.s)}">×</button></td></tr>`).join('')}</tbody>`

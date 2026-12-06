@@ -22,6 +22,8 @@
  *   POST /api/akun/email/lupa        { email } -> kirim tautan atur ulang kata sandi lewat Telegram (atau email bila Resend aktif)
  *   POST /api/akun/email/reset       { code, password } -> atur kata sandi baru, lalu masuk
  *   POST /api/akun/password          { old?, password } -> atur / ubah kata sandi akun yang sedang masuk
+ *   PATCH /api/akun/profil           { username?, avatar? (data URL JPEG/PNG/WebP ≤ 60 KB, null = hapus) }
+ *   GET  /api/akun/foto/<id>?v=      foto profil (disimpan di D1, di-cache browser 1 tahun; v berganti tiap foto baru)
  *   GET  /api/akun/me                profil;  PATCH: { notif_tg, notif_email, digest };  DELETE: hapus akun & semua data
  *   POST /api/akun/logout
  *   GET  /api/akun/data              { items: { key: { v, t } }, hits: [...] }
@@ -78,10 +80,11 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS digest_sym (sym TEXT PRIMARY KEY, day TEXT NOT NULL, data TEXT NOT NULL, t INTEGER)',
 ];
 // kolom yang ditambahkan setelah tabel users dibuat (ringkasan pagi): ditambahkan sekali bila belum ada
-const USER_COLS = { digest: 'INTEGER NOT NULL DEFAULT 0', digest_day: 'TEXT', digest_req: 'INTEGER', pw: 'TEXT' };
+const USER_COLS = { digest: 'INTEGER NOT NULL DEFAULT 0', digest_day: 'TEXT', digest_req: 'INTEGER', pw: 'TEXT', username: 'TEXT', avatar: 'TEXT', avatar_v: 'INTEGER' };
 async function migrate(D) {
   const have = new Set(((await D.prepare('PRAGMA table_info(users)').all()).results || []).map(c => c.name));
   for (const [c, def] of Object.entries(USER_COLS)) if (!have.has(c)) await D.prepare(`ALTER TABLE users ADD COLUMN ${c} ${def}`).run();
+  await D.prepare('CREATE UNIQUE INDEX IF NOT EXISTS users_username ON users(username)').run(); // username disimpan huruf kecil
 }
 let schemaReady = null;
 export function db(env) {
@@ -98,6 +101,7 @@ const metaSet = (D, k, v) => run(D, 'INSERT INTO meta (k, v) VALUES (?, ?) ON CO
 const publicUser = u => u && ({
   id: u.id, email: u.email || null, telegram: u.tg_chat ? (u.tg_name || 'Telegram') : null,
   notif_tg: !!u.notif_tg, notif_email: !!u.notif_email, digest: !!u.digest, password: !!u.pw,
+  username: u.username || null, avatar: u.avatar_v ? `/api/akun/foto/${u.id}?v=${u.avatar_v}` : null,
 });
 
 async function newSession(D, userId) {
@@ -372,6 +376,13 @@ async function route(request, env, url) {
   }
   const D = await db(env);
   if (p === 'tg/webhook' && M === 'POST') return tgWebhook(request, env, D);
+  const foto = p.match(/^foto\/([\w-]{6,40})$/);
+  if (foto && M === 'GET') {
+    const r = await one(D, 'SELECT avatar FROM users WHERE id = ?', foto[1]);
+    const m = r && r.avatar && r.avatar.match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
+    if (!m) return new Response('Tidak ditemukan', { status: 404, headers: { 'cache-control': 'no-store' } });
+    return new Response(Uint8Array.from(atob(m[2]), c => c.charCodeAt(0)), { headers: { 'content-type': m[1], 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' } });
+  }
 
   // hanya terima permintaan tulis dari situs sendiri
   const origin = request.headers.get('origin');
@@ -528,6 +539,28 @@ async function route(request, env, url) {
         .concat([D.prepare('DELETE FROM codes WHERE user_id = ?').bind(user.id), D.prepare('DELETE FROM users WHERE id = ?').bind(user.id)]));
       return json({ ok: true });
     }
+  }
+  if (p === 'profil' && M === 'PATCH') {
+    const d = await body(request);
+    if ('username' in d) {
+      const un = String(d.username || '').trim().replace(/^@/, '').toLowerCase();
+      if (un && !/^[a-z0-9_.]{3,24}$/.test(un)) return fail('Username 3–24 karakter: huruf, angka, titik, atau garis bawah.');
+      if (un) {
+        const taken = await one(D, 'SELECT id FROM users WHERE username = ? AND id != ?', un, user.id);
+        if (taken) return fail('Username itu sudah dipakai. Coba yang lain.', 409);
+      }
+      await run(D, 'UPDATE users SET username = ? WHERE id = ?', un || null, user.id);
+    }
+    if ('avatar' in d) {
+      if (d.avatar === null || d.avatar === '') await run(D, 'UPDATE users SET avatar = NULL, avatar_v = NULL WHERE id = ?', user.id);
+      else {
+        const a = String(d.avatar);
+        if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(a)) return fail('Format foto tidak didukung.');
+        if (a.length > 80000) return fail('Foto terlalu besar. Coba foto lain.', 413);
+        await run(D, 'UPDATE users SET avatar = ?, avatar_v = ? WHERE id = ?', a, now(), user.id);
+      }
+    }
+    return json({ ok: true, user: publicUser(await one(D, 'SELECT * FROM users WHERE id = ?', user.id)) });
   }
   if (p === 'logout' && M === 'POST') { await run(D, 'DELETE FROM sessions WHERE hash = ?', user.shash); return json({ ok: true }); }
   if (p === 'unlink' && M === 'POST') {

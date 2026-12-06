@@ -191,12 +191,14 @@ function emailBox(emOn) {
 }
 
 function render() {
-  const name = user ? (user.telegram || user.email) : '';
+  const name = user ? (user.username || user.telegram || user.email) : '';
   const ini = (name || '').replace(/^@/, '')[0];
-  btn.innerHTML = token && ini ? `<span class="akun-ini">${esc(ini.toUpperCase())}</span><span class="akun-dot${syncErr ? ' err' : ''}"></span>` : PERSON_ICON + (token ? `<span class="akun-dot${syncErr ? ' err' : ''}"></span>` : '');
+  const dot = `<span class="akun-dot${syncErr ? ' err' : ''}"></span>`;
+  btn.innerHTML = token && user && user.avatar ? `<img class="akun-img" src="${esc(user.avatar)}" alt="">${dot}` : token && ini ? `<span class="akun-ini">${esc(ini.toUpperCase())}</span>${dot}` : PERSON_ICON + (token ? dot : '');
   btn.title = token ? (name ? name + ' · ' : '') + (syncErr ? 'Sinkronisasi gagal: ' + syncErr : 'Akun saya · tersinkron ' + timeStr(syncedAt)) : 'Akun: masuk atau buat akun';
   btn.setAttribute('aria-label', token ? 'Akun saya' + (name ? ' (' + name + ')' : '') : 'Akun: masuk atau buat akun');
   btn.classList.toggle('on', !!token);
+  btn.classList.toggle('has-img', !!(token && user && user.avatar));
 
   const tgOn = cfg && cfg.telegram, emOn = cfg && cfg.email, pwOn = cfg && cfg.password;
   alNote.innerHTML = !cfg || !cfg.db ? '' : user && (user.telegram || user.email)
@@ -330,6 +332,7 @@ G.akun = {
   get user() { return user; }, get token() { return token; }, get cfg() { return cfg; },
   get syncedAt() { return syncedAt; }, get syncErr() { return syncErr; },
   open: openDlg,
+  async saveProfile(b) { const j = await call('/profil', { method: 'PATCH', body: b }); user = j.user; render(); return user; },
   async logout() { try { await call('/logout', { method: 'POST' }); } catch {} signedOut(); mode = 'masuk'; toast('Kamu sudah keluar. Data di browser ini tetap ada.'); },
 };
 

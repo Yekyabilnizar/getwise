@@ -369,7 +369,7 @@
 
   <!-- ============ PORTOFOLIO ============ -->
   <div class="view" id="v-portofolio" hidden>
-    <div class="vhead"><div><h1>Portofolio &amp; alert harga</h1><p class="muted">Catat saham yang kamu miliki dan pasang alert harga. Data tersimpan di browser ini; masuk ke akun (tombol Masuk di atas) supaya tersinkron antarperangkat dan alert dikirim ke Telegram.</p></div></div>
+    <div class="vhead"><div><h1>Portofolio &amp; alert harga</h1><p class="muted">Catat saham yang kamu miliki dan pasang alert harga. Data tersimpan di browser ini; masuk ke akun (ikon orang di kanan atas) supaya tersinkron antarperangkat dan alert dikirim ke Telegram.</p></div></div>
     <section class="pf-sum" id="pfSum"></section>
     <section class="card">
       <h2>Kepemilikan</h2><span class="muted small pf-at" id="pfAt" aria-live="polite"></span>
@@ -377,11 +377,12 @@
         <label>Kode<input id="pfSym" list="uniList" required placeholder="BBCA"></label>
         <label>Jumlah lot<input id="pfLot" type="number" min="1" step="1" required inputmode="numeric" placeholder="10"></label>
         <label>Harga beli rata-rata<input id="pfAvg" type="number" min="0" step="any" required inputmode="decimal" placeholder="9000"></label>
+        <label>Tanggal beli<input id="pfDate" type="date" aria-describedby="pfDateHint"></label>
         <button class="btn-s" type="submit">Simpan</button>
       </form>
       <div class="scroll"><table class="tbl" id="pfTable"></table></div>
       <div class="alloc" id="pfAlloc"></div>
-      <p class="muted small">1 lot = 100 lembar untuk saham IDX. Untuk saham luar negeri, isi jumlah lembar dibagi 100.</p>
+      <p class="muted small" id="pfDateHint">1 lot = 100 lembar untuk saham IDX. Untuk saham luar negeri, isi jumlah lembar dibagi 100. <b>Tanggal beli</b> (kosong = hari ini) dipakai grafik nilai portofolio di halaman Akun; bisa diubah di kolom Mulai.</p>
     </section>
     <section class="card" id="rkCard">
       <h2>Analisis risiko portofolio</h2>
