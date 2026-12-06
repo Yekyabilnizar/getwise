@@ -1,4 +1,5 @@
 import { corpEvents, news } from './stockextra.js';
+import { financials } from './valuasi.js';
 /**
  * GetStock – API data saham untuk halaman /getstock/.
  * Meneruskan data Yahoo Finance dari sisi server (browser tidak bisa memanggil Yahoo langsung karena CORS),
@@ -10,6 +11,7 @@ import { corpEvents, news } from './stockextra.js';
  *   GET /api/getstock/bulk?symbols=BBCA.JK,BBRI.JK&range=1y   (maks. 10 simbol: harga penutupan & volume harian, untuk screener/bandingkan)
  *   GET /api/getstock/profile?symbol=BBCA.JK                  (fundamental & profil perusahaan; di-cache 6 jam)
  *   GET /api/getstock/events?symbols=BBCA.JK,TLKM.JK           (maks. 5: dividen, stock split, jadwal ex-date & laporan keuangan)
+ *   GET /api/getstock/financials?symbol=BBCA.JK               (laporan keuangan tahunan + harga bulanan, untuk valuasi; lihat worker/valuasi.js)
  *   GET /api/getstock/news?symbol=BBCA.JK&name=Bank%20Central%20Asia  (berita terbaru + nada positif/negatif)
  *
  * Batas Workers gratis: 50 subrequest per permintaan. Tiap simbol memakai maks. 3 (cache match, fetch, cache put),
@@ -167,7 +169,7 @@ export async function bulk(symbols, range, ctx) {
 let SESSION = null; // { cookie, crumb, t }
 
 let SESSION_P = null; // permintaan sesi yang sedang berjalan, dipakai bersama oleh panggilan paralel
-function yahooSession(force) {
+export function yahooSession(force) {
   if (!force && SESSION && Date.now() - SESSION.t < 3600e3) return Promise.resolve(SESSION);
   if (!SESSION_P) SESSION_P = newSession().finally(() => { SESSION_P = null; });
   return SESSION_P;
@@ -260,6 +262,7 @@ export async function handleGetStock(request, url, ctx) {
       case '/api/getstock/profile': return send(await profile(p.get('symbol'), ctx));
       case '/api/getstock/fundamentals': return send(await fundamentals((p.get('symbols') || '').split(','), ctx));
       case '/api/getstock/events': return send(await corpEvents((p.get('symbols') || '').split(','), ctx));
+      case '/api/getstock/financials': return send(await financials(p.get('symbol'), ctx));
       case '/api/getstock/news': return send(await news(p.get('symbol'), p.get('name'), ctx));
       default: return send({ error: 'Tidak ditemukan.' }, 404);
     }
