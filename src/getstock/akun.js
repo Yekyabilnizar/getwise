@@ -346,6 +346,7 @@ render();
   else if (token) await pull();
   render();
 })();
-setInterval(() => { if (token && !document.hidden) pull(); }, 60000);
+// sinkron berkala tiap 5 menit (tiap tarikan membaca beberapa ratus baris D1); saat tab dibuka lagi langsung ditarik
+setInterval(() => { if (token && !document.hidden) pull(); }, 5 * 60e3);
 document.addEventListener('visibilitychange', () => { if (token && !document.hidden) pull(); });
 }

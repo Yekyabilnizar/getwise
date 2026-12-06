@@ -290,7 +290,11 @@ def main():
     if CONFIG["adsense"]:
         pub = CONFIG["adsense"].replace("ca-", "")
         (DIST / "ads.txt").write_text(f"google.com, {pub}, DIRECT, f08c47fec0942fa0\n", encoding="utf-8")
-    (DIST / "_headers").write_text("/static/*\n  Cache-Control: public, max-age=604800\n/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n", encoding="utf-8")
+    # JS/CSS GetStock selalu dipanggil dengan ?v=<waktu build> (lihat di atas), jadi aman disimpan lama di browser:
+    # kunjungan ulang tidak perlu mengecek ulang ±35 file ke server
+    (DIST / "_headers").write_text("/static/*\n  Cache-Control: public, max-age=604800\n"
+                                   "/getstock/*.js\n  Cache-Control: public, max-age=31536000, immutable\n"
+                                   "/getstock/*.css\n  Cache-Control: public, max-age=31536000, immutable\n/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n", encoding="utf-8")
     print(f"OK: {len(urls)} halaman -> {DIST}")
 
 

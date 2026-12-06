@@ -28,6 +28,10 @@ const TECH_TTL = 6 * 3600e3;
 const FUND_TTL = 3 * 86400e3;
 const COST = { idx: 3, tech: 6, fund: 12 }; // perkiraan subrequest (cache match + fetch + cache put per grafik)
 const PATTERN_DAYS = 10;
+// maks. bagian (teknikal/fundamental) per putaran cron: ±3–4 ms CPU per bagian, batas paket gratis 10 ms.
+// Bisa dinaikkan lewat Var `GABUNGAN_MAX` bila log Workers tidak menunjukkan "Exceeded CPU time limit".
+const MAX_JOBS = 3;
+const LIST_TTL = 120; // detik, cache Cloudflare untuk daftar screener per pasar
 const INDEX = { id: '^JKSE', us: '^GSPC' };
 const ok = v => v != null && Number.isFinite(v);
 const round = (v, d = 4) => (ok(v) ? +v.toFixed(d) : null);
@@ -139,8 +143,9 @@ export function merge(dbRows, info) {
 }
 function parse(s) { if (!s) return null; try { return JSON.parse(s); } catch { return null; } }
 
-/** Pilih pekerjaan paling mendesak dalam anggaran subrequest: yang belum pernah dihitung dulu, lalu yang paling basi. */
-export function plan(universe, state, now, budget) {
+/** Pilih pekerjaan paling mendesak dalam anggaran subrequest: yang belum pernah dihitung dulu, lalu yang paling basi.
+ *  maxJobs membatasi jumlah bagian per putaran supaya CPU (10 ms di paket gratis) tidak terlampaui. */
+export function plan(universe, state, now, budget, maxJobs = Infinity) {
   const jobs = [];
   for (const u of universe) {
     const s = state[u.symbol] || {};
@@ -151,6 +156,7 @@ export function plan(universe, state, now, budget) {
   const out = [], idxNeeded = new Set();
   let left = budget;
   for (const j of jobs) {
+    if (out.length >= maxJobs) break;
     const extra = j.part === 'tech' && !idxNeeded.has(j.market) ? COST.idx : 0;
     if (COST[j.part] + extra > left) continue;
     left -= COST[j.part] + extra;
@@ -179,30 +185,33 @@ export async function universe(env, url) {
 async function work(env, D, jobs, ctx) {
   const idx = {};
   const getIdx = m => (idx[m] ||= chart(INDEX[m], '2y', '1d', ctx, 1800).catch(() => null));
-  const now = Date.now(), stmts = [];
+  // tiap hasil langsung disimpan begitu selesai: bila putaran terhenti di tengah (batas CPU/subrequest),
+  // hasil yang sudah jadi tidak ikut hilang. Jumlah baris yang ditulis ke D1 sama saja.
+  const now = Date.now();
+  let saved = 0;
+  const save = st => st.run().then(() => { saved++; }, e => console.log('gabungan simpan', e && e.message));
   await Promise.all(jobs.map(async j => {
     try {
       if (j.part === 'tech') {
         const [d, w, ix] = await Promise.all([chart(j.symbol, '2y', '1d', ctx, 600), chart(j.symbol, '10y', '1wk', ctx, 3600).catch(() => null), getIdx(j.market)]);
         const t = techPart(d, w, ix);
-        stmts.push(D.prepare('INSERT INTO screen (symbol, market, tech, tech_at, tech_err) VALUES (?1, ?2, ?3, ?4, NULL) ON CONFLICT(symbol) DO UPDATE SET tech = ?3, tech_at = ?4, tech_err = NULL, market = ?2')
+        await save(D.prepare('INSERT INTO screen (symbol, market, tech, tech_at, tech_err) VALUES (?1, ?2, ?3, ?4, NULL) ON CONFLICT(symbol) DO UPDATE SET tech = ?3, tech_at = ?4, tech_err = NULL, market = ?2')
           .bind(j.symbol, j.market, JSON.stringify(t), now));
       } else {
         const f = fundPart(await financials(j.symbol, ctx), j.market);
-        stmts.push(D.prepare('INSERT INTO screen (symbol, market, fund, fund_at, fund_err) VALUES (?1, ?2, ?3, ?4, NULL) ON CONFLICT(symbol) DO UPDATE SET fund = ?3, fund_at = ?4, fund_err = NULL, market = ?2')
+        await save(D.prepare('INSERT INTO screen (symbol, market, fund, fund_at, fund_err) VALUES (?1, ?2, ?3, ?4, NULL) ON CONFLICT(symbol) DO UPDATE SET fund = ?3, fund_at = ?4, fund_err = NULL, market = ?2')
           .bind(j.symbol, j.market, JSON.stringify(f), now));
       }
     } catch (e) {
       // 404 = data memang tidak ada: catat supaya tidak dicoba tiap putaran. Error lain (Yahoo menolak) dicoba lagi putaran berikutnya.
       if (e && e.status === 404) {
         const col = j.part;
-        stmts.push(D.prepare(`INSERT INTO screen (symbol, market, ${col}_at, ${col}_err) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(symbol) DO UPDATE SET ${col}_at = ?3, ${col}_err = ?4`)
+        await save(D.prepare(`INSERT INTO screen (symbol, market, ${col}_at, ${col}_err) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(symbol) DO UPDATE SET ${col}_at = ?3, ${col}_err = ?4`)
           .bind(j.symbol, j.market, now, String(e.message).slice(0, 120)));
       } else console.log('gabungan', j.symbol, j.part, e && e.message);
     }
   }));
-  if (stmts.length) await D.batch(stmts);
-  return stmts.length;
+  return saved;
 }
 
 /** Cron: perbarui saham paling basi dalam anggaran subrequest. */
@@ -212,7 +221,7 @@ export async function refreshGabungan(env, ctx) {
   const [uni, st] = await Promise.all([universe(env), D.prepare('SELECT symbol, tech_at, fund_at FROM screen').all()]);
   const state = Object.fromEntries((st.results || []).map(r => [r.symbol, r]));
   const budget = Math.max(10, +env.GABUNGAN_BUDGET || 40);
-  const jobs = plan(uni, state, Date.now(), budget);
+  const jobs = plan(uni, state, Date.now(), budget, Math.max(1, +env.GABUNGAN_MAX || MAX_JOBS));
   if (!jobs.length) return;
   const n = await work(env, D, jobs, ctx);
   console.log(`gabungan: ${n}/${jobs.length} bagian diperbarui`);
@@ -229,11 +238,21 @@ export async function handleGabungan(request, env, ctx, url) {
     const uni = await universe(env, url), info = Object.fromEntries(uni.map(u => [u.symbol, u]));
     if (url.pathname === '/api/getstock/gabungan') {
       const market = url.searchParams.get('market') === 'us' ? 'us' : 'id';
+      // ±330 baris D1 + olah JSON ±280 KB per permintaan: simpan hasilnya 2 menit di cache Cloudflare
+      const cache = typeof caches !== 'undefined' ? caches.default : null;
+      const key = new Request(`https://${url.hostname}/api/getstock/gabungan?market=${market}&v=1`);
+      const hit = cache && await cache.match(key);
+      if (hit) return new Response(hit.body, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=60' } });
       const res = await D.prepare('SELECT * FROM screen WHERE market = ?').bind(market).all();
       const have = new Set((res.results || []).map(r => r.symbol));
       const rows = merge((res.results || []).filter(r => info[r.symbol]), info);
       const missing = uni.filter(u => u.market === market && !have.has(u.symbol)).map(u => u.symbol);
-      return send({ market, total: uni.filter(u => u.market === market).length, rows, missing, fetchedAt: Date.now() }, 200, 60);
+      const body = JSON.stringify({ market, total: uni.filter(u => u.market === market).length, rows, missing, fetchedAt: Date.now() });
+      if (cache) {
+        const p = cache.put(key, new Response(body, { headers: { 'content-type': 'application/json', 'cache-control': `public, max-age=${LIST_TTL}` } }));
+        ctx && ctx.waitUntil ? ctx.waitUntil(p) : await p;
+      }
+      return new Response(body, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=60' } });
     }
     if (url.pathname === '/api/getstock/gabungan/hitung') {
       const syms = [...new Set((url.searchParams.get('symbols') || '').split(',').map(s => s.trim().toUpperCase()).filter(s => info[s]))].slice(0, 2);

@@ -84,7 +84,7 @@ const DEFAULT_WATCH = ['^JKSE', 'BBCA.JK', 'BBRI.JK', 'BMRI.JK', 'TLKM.JK', 'ASI
 const symbolsOf = u => u.watch_id == null && u.watch_us == null ? DEFAULT_WATCH : watchSymbols(u.watch_id, u.watch_us);
 
 /** Dipanggil cron tiap 5 menit. Tidak melakukan apa-apa di luar jendela pagi hari bursa. */
-export async function runDigest(env, t = wib()) {
+export async function runDigest(env, t = wib(), spent = 0) {
   if (!env.DB || !env.TG_BOT_TOKEN) return;
   if (t.dow === 0 || t.dow === 6 || t.min < PREP_FROM || t.min >= SEND_UNTIL) return;
   const D = await db(env);
@@ -97,7 +97,8 @@ export async function runDigest(env, t = wib()) {
   const syms = [...need.keys()];
   const st = await loadStates(D, syms);
   const todo = syms.filter(s => !ready(st[s], t.day)).sort((a, b) => need.get(b) - need.get(a) || a.localeCompare(b));
-  let used = 0;
+  // `spent` = subrequest yang sudah dipakai cek alert di putaran cron yang sama (batas 50 dibagi berdua)
+  let used = +spent || 0;
   for (const s of todo.slice(0, PREP_PER_TICK)) {
     const full = COST_TECH + (hasFundamentals(s) && fairStale(st[s]) ? COST_FAIR : 0);
     if (used && used + COST_TECH > BUDGET) break;
@@ -105,7 +106,7 @@ export async function runDigest(env, t = wib()) {
     used += r.cost;
     st[s] = r.st;
   }
-  if (used) console.log('ringkasan: disiapkan', used, 'perkiraan subrequest');
+  if (used > spent) console.log('ringkasan: disiapkan', used - spent, 'perkiraan subrequest');
   if (t.min < SEND_FROM) return;
 
   // 2) kirim
