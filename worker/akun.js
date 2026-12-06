@@ -36,8 +36,9 @@
 import { chart } from './getstock.js';
 import { digestCommand } from './ringkasan.js';
 
-export const SYNC_KEYS = ['watch_id', 'watch_us', 'pf', 'alerts', 'screeners'];
+export const SYNC_KEYS = ['watch_id', 'watch_us', 'pf', 'alerts', 'screeners', 'tx'];
 const MAX_VALUE = 60000;           // byte per kunci
+const MAX_TX = 250000;             // riwayat transaksi boleh lebih besar (±1.500 transaksi)
 const SESSION_DAYS = 365;
 const CODE_MIN = { tg: 10, email: 20 };
 const CRON_MAX_SYMBOLS = 30;       // batas 50 subrequest eksternal per eksekusi (paket gratis)
@@ -362,7 +363,7 @@ export async function runAlerts(env) {
 
 /* ---------------- HTTP ---------------- */
 async function body(request) {
-  if (+(request.headers.get('content-length') || 0) > 400000) throw Object.assign(new Error('Data terlalu besar.'), { status: 413 });
+  if (+(request.headers.get('content-length') || 0) > 700000) throw Object.assign(new Error('Data terlalu besar.'), { status: 413 });
   try { return await request.json(); } catch { throw Object.assign(new Error('Format data tidak valid.'), { status: 400 }); }
 }
 
@@ -583,7 +584,7 @@ async function route(request, env, url) {
         if (!SYNC_KEYS.includes(k)) continue;
         const it = items[k] || {};
         const v = JSON.stringify(it.v ?? null), t = Math.min(+it.t || 0, now() + 6e4);
-        if (!Array.isArray(it.v) || v.length > MAX_VALUE || !t) return fail(`Data ${k} tidak valid atau terlalu besar.`);
+        if (!Array.isArray(it.v) || v.length > (k === 'tx' ? MAX_TX : MAX_VALUE) || !t) return fail(`Data ${k} tidak valid atau terlalu besar.`);
         stmts.push(D.prepare('INSERT INTO kv (user_id, k, v, t) VALUES (?, ?, ?, ?) ON CONFLICT(user_id, k) DO UPDATE SET v = excluded.v, t = excluded.t WHERE excluded.t > kv.t').bind(user.id, k, v, t));
       }
       if (stmts.length) await D.batch(stmts);

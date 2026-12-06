@@ -13,7 +13,7 @@ const dayTs = d => Date.parse(d + 'T00:00:00+07:00') / 1000;
 const short = s => String(s).replace(/\.JK$/, '');
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.tm); toast.tm = setTimeout(() => { t.hidden = true; }, 7000); }
 const money = (v, cur) => v == null || !isFinite(v) ? '—' : (cur === 'IDR' || !cur ? 'Rp' : cur + ' ') + fmtNum(v, cur || 'IDR');
-const fmtDate = d => d ? new Date(d + 'T00:00:00+07:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
+const fmtDate = d => d ? new Date(d + 'T00:00:00+07:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' }) : '—';
 
 let iv = store.get('akIv', 'H'), daily = { vals: [], costs: [] }; // tampilan grafik: H harian, M mingguan, B bulanan
 let quotes = {}, qAt = 0, chart = null, sVal = null, sCost = null, seq = 0, chartKey = '', ready = false;
@@ -29,14 +29,14 @@ function shell() {
       <div class="ak-h"><h2>Kepemilikan saham</h2><span class="muted small" id="akAt"></span></div>
       <div class="scroll"><table class="tbl ak-tbl" id="akTbl"></table></div>
       <div class="ak-acts"><a class="btn-s ghost2" href="#portofolio">✏️ Tambah, ubah, atau hapus di Portofolio &amp; alert</a></div>
-      <p class="muted small">1 lot = 100 lembar (saham IDX). <b>Tanggal mulai</b> = kapan kamu mulai memegang saham itu (diisi saat input dan bisa diubah di menu Portofolio). Grafik di bawah dihitung dari tanggal ini.</p>
+      <p class="muted small">1 lot = 100 lembar (saham IDX). <b>Tanggal mulai</b> = pembelian pertama yang masih dipegang. Grafik di bawah dihitung dari riwayat transaksi (atau tanggal mulai untuk saham tanpa riwayat).</p>
     </section>
     <section class="card">
       <div class="ak-h"><h2>Nilai portofolio dari waktu ke waktu</h2><span class="muted small" id="akRange"></span></div>
       <div class="seg ak-iv" id="akIv" role="group" aria-label="Tampilan grafik"><button type="button" data-iv="H">Harian</button><button type="button" data-iv="M">Mingguan</button><button type="button" data-iv="B">Bulanan</button></div>
       <div class="ak-kpi" id="akKpi"></div>
       <div class="chart ak-chart" id="akChart"></div>
-      <p class="muted small" id="akNote">Nilai harian = jumlah lot × 100 × harga penutupan, untuk saham yang sudah dipegang pada tanggal itu. Garis putus-putus = modal (harga beli rata-rata). Belum termasuk dividen, fee, dan pajak.</p>
+      <p class="muted small" id="akNote">Nilai harian = jumlah lot × 100 × harga penutupan, untuk saham yang sudah dipegang pada tanggal itu. Garis putus-putus = modal (biaya saham yang masih dipegang, metode harga rata-rata). Jual sebagian, dividen, dan fee diambil dari <a href="#portofolio">Riwayat transaksi</a>; hasilnya ada di angka Terealisasi.</p>
     </section>`;
 }
 
@@ -128,52 +128,35 @@ function ensureChart() {
   sCost = chart.addLineSeries({ color: '#64748b', lineWidth: 1.5, lineStyle: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, title: 'Modal' });
 }
 async function loadChart(force) {
-  const list = saved().filter(h => h.s && h.lot > 0);
-  const key = JSON.stringify(list);
+  const L = window.Ledger, today = todayStr();
+  const list = saved().filter(h => h.s && h.lot > 0), tx = store.get('tx', []);
+  const evs = L.events(list, tx, today); // transaksi + kepemilikan lama (tanpa riwayat) sebagai pembelian
+  const key = JSON.stringify(evs);
   if (!force && key === chartKey) return;
   chartKey = key;
   const id = ++seq;
   const kpi = $('akKpi'), note = $('akRange');
-  if (!list.length) { kpi.innerHTML = '<p class="muted">Tambahkan kepemilikan untuk melihat grafik.</p>'; ensureChart(); daily = { vals: [], costs: [] }; drawSeries(); note.textContent = ''; return; }
-  const today = todayStr();
-  const hs = list.map(h => ({ ...h, t0: dayTs(h.d && h.d <= today ? h.d : today) }));
-  const start = Math.min(...hs.map(h => h.t0));
+  const empty = msg => { kpi.innerHTML = `<p class="muted">${msg}</p>`; ensureChart(); daily = { vals: [], costs: [] }; drawSeries(); note.textContent = ''; };
+  if (!evs.length) return empty('Tambahkan kepemilikan untuk melihat grafik.');
+  const syms = [...new Set(evs.map(t => t.s))];
+  const start = dayTs(evs[0].d);
   kpi.innerHTML = '<p class="muted">Menghitung nilai harian…</p>';
-  const items = await G.bulk([...new Set(hs.map(h => h.s))], rangeFor(start - 7 * 86400));
+  const items = await G.bulk(syms, rangeFor(start - 7 * 86400));
   if (id !== seq) return;
-  if (!items.length) { kpi.innerHTML = '<p class="muted">Harga historis belum bisa diambil dari server. Coba muat ulang beberapa saat lagi.</p>'; ensureChart(); daily = { vals: [], costs: [] }; drawSeries(); note.textContent = ''; return; }
+  if (!items.length) return empty('Harga historis belum bisa diambil dari server. Coba muat ulang beberapa saat lagi.');
   const by = {}; items.forEach(it => { by[it.symbol] = it; });
   // mata uang grafik: rupiah bila ada saham IDR, selain itu mata uang saham pertama
-  const curOf = h => by[h.s]?.currency || (h.s.endsWith('.JK') ? 'IDR' : '');
-  const cur = hs.some(h => curOf(h) === 'IDR') ? 'IDR' : curOf(hs[0]);
-  const use = hs.filter(h => curOf(h) === cur && by[h.s]);
-  const skip = hs.length - use.length;
-  // Mulai dihitung dari candle terakhir pada/sebelum akhir tanggal mulai, supaya tanggal mulai hari ini,
-  // akhir pekan, atau hari libur bursa tetap punya titik (harga penutupan terakhir yang berlaku).
-  use.forEach(h => {
-    const ts = by[h.s].t; let e = null;
-    for (const t of ts) { if (t < h.t0 + 86400) e = t; else break; }
-    h.eff = e ?? ts[0];
-  });
-  const from = Math.min(...use.map(h => h.eff));
-  const times = [...new Set(use.flatMap(h => by[h.s].t))].filter(t => t >= from).sort((a, b) => a - b);
-  const ptr = {}, last = {};
-  const vals = [], costs = [];
-  for (const t of times) {
-    let v = 0, c = 0, any = false;
-    for (const h of use) {
-      const it = by[h.s];
-      let k = ptr[h.s] || 0;
-      while (k < it.t.length && it.t[k] <= t) { if (it.c[k] != null) last[h.s] = it.c[k]; k++; }
-      ptr[h.s] = k;
-      if (t >= h.eff && last[h.s] != null) { v += last[h.s] * h.lot * 100; c += h.avg * h.lot * 100; any = true; }
-    }
-    if (any) { vals.push({ time: t, value: v }); costs.push({ time: t, value: c }); }
-  }
-  // titik terakhir pakai harga terbaru (sama dengan tabel) bila semua harga tersedia
+  const curOf = s => by[s]?.currency || (s.endsWith('.JK') ? 'IDR' : '');
+  const cur = syms.some(s => curOf(s) === 'IDR') ? 'IDR' : curOf(syms[0]);
+  const use = syms.filter(s => curOf(s) === cur && by[s]), skip = syms.length - use.length;
+  const ev = evs.filter(t => use.includes(t.s));
+  // transaksi berlaku mulai candle pada/sesudah tanggalnya; tanggal sesudah candle terakhir (hari ini, akhir pekan) di candle terakhir
+  const { vals, costs } = L.timeline(ev, by, dayTs);
   // titik "sekarang" dari harga terbaru (sama dengan tabel); bila hanya ada satu candle, grafik tetap berupa garis
-  if (vals.length && use.every(h => quotes[h.s] && quotes[h.s].price != null)) {
-    const live = use.reduce((v, h) => v + quotes[h.s].price * h.lot * 100, 0), nowT = Math.floor(Date.now() / 1000);
+  const { pos, tot } = L.replay(ev);
+  const held = pos.filter(p => p.lot > 0);
+  if (vals.length && held.every(p => quotes[p.s] && quotes[p.s].price != null)) {
+    const live = held.reduce((v, p) => v + quotes[p.s].price * p.lot * 100, 0), nowT = Math.floor(Date.now() / 1000);
     if (vals.length === 1 && nowT > vals[0].time + 3600) { vals.push({ time: nowT, value: live }); costs.push({ time: nowT, value: costs[0].value }); }
     else vals.at(-1).value = live;
   }
@@ -181,17 +164,17 @@ async function loadChart(force) {
   chart.applyOptions({ localization: { locale: 'id-ID', priceFormatter: p => fmtNum(p, cur) } });
   daily = { vals, costs }; drawSeries();
   if (!vals.length) { kpi.innerHTML = '<p class="muted">Data harga belum tersedia. Coba lagi sebentar.</p>'; return; }
-  const v1 = vals.at(-1).value, c1 = costs.at(-1).value;
-  let peak = -Infinity, dd = 0; vals.forEach(p => { peak = Math.max(peak, p.value); dd = Math.min(dd, p.value / peak - 1); });
+  const v1 = vals.at(-1).value, c1 = costs.at(-1).value, un = v1 - c1, net = tot.realized + tot.div - tot.fee;
   const fmtD = t => new Date(t * 1000).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
   note.textContent = `${fmtD(vals[0].time)} – ${fmtD(vals.at(-1).time)}`;
   kpi.innerHTML = [
     ['Nilai sekarang', money(v1, cur), ''], ['Modal', money(c1, cur), ''],
-    ['Untung/rugi', `${money(v1 - c1, cur)} <small>(${fmtPct((v1 / c1 - 1) * 100)})</small>`, cls(v1 - c1)],
-    ['Penurunan terdalam', fmtPct(dd * 100), 'dn'],
+    ['Belum terealisasi', `${money(un, cur)}${c1 ? ` <small>(${fmtPct((v1 / c1 - 1) * 100)})</small>` : ''}`, cls(un)],
+    ['Terealisasi + dividen − fee', money(net, cur), cls(net)],
+    ['Total untung/rugi', money(un + net, cur), cls(un + net)],
   ].map(([k, v, c]) => `<div><span class="muted small">${k}</span><b class="${c}">${v}</b></div>`).join('')
     + (skip ? `<p class="muted small ak-skip">${skip} saham dalam mata uang lain atau tanpa data tidak masuk grafik.</p>` : '')
-    + (list.some(h => !h.d) ? '<p class="muted small ak-skip">⚠️ Ada saham tanpa tanggal mulai, jadi dihitung mulai hari ini. Isi tanggalnya di kolom <b>Mulai</b> pada menu <a href="#portofolio">Portofolio &amp; alert</a> supaya grafik menampilkan riwayatnya.</p>' : '');
+    + (list.some(h => !h.d && !(Array.isArray(tx) && tx.some(t => t && t.s === h.s))) ? '<p class="muted small ak-skip">⚠️ Ada saham tanpa tanggal mulai, jadi dihitung mulai hari ini. Isi tanggalnya di kolom <b>Mulai</b> pada menu <a href="#portofolio">Portofolio &amp; alert</a> supaya grafik menampilkan riwayatnya.</p>' : '');
 }
 
 /* ---------- tampilan harian / mingguan / bulanan: titik terakhir tiap periode (nilai penutupan periode) ---------- */
@@ -273,7 +256,7 @@ view.addEventListener('submit', async e => {
 
 // data berubah dari menu Portofolio, tab lain, atau sinkronisasi akun
 window.addEventListener('storage', e => {
-  if (e.key !== 'pf' || !ready || G.view !== 'akun') return;
+  if ((e.key !== 'pf' && e.key !== 'tx') || !ready || G.view !== 'akun') return;
   renderTable(); loadQuotes().finally(() => loadChart());
 });
 

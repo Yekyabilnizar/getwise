@@ -275,6 +275,7 @@ $('cmpTable').addEventListener('click', e => { const tr = e.target.closest('tr[d
 /* ======================= PORTOFOLIO & ALERT ======================= */
 let pf = store.get('pf', []), alerts = store.get('alerts', []), pfQuotes = {}, pfAt = null, pfSeq = 0;
 const pfSym = v => { let s = normSym(v); if (s && G.state.market === 'id' && /^[A-Z]{4}$/.test(s)) s += '.JK'; return s; };
+G.pfSym = pfSym;
 const PF_COLORS = ['#E8A90C', '#22c55e', '#3b82f6', '#f472b6', '#a78bfa', '#14b8a6', '#f97316', '#eab308', '#64748b'];
 $('pfForm').addEventListener('submit', e => {
   e.preventDefault();
@@ -282,6 +283,11 @@ $('pfForm').addEventListener('submit', e => {
   if (!s || !lot || lot <= 0 || avg == null || avg < 0) return;
   // d: tanggal mulai memegang saham (WIB), dipakai grafik nilai portofolio di halaman Akun
   const today = pfToday(), d = $('pfDate').value && $('pfDate').value <= today ? $('pfDate').value : today;
+  if (G.ledger) { // dicatat sebagai transaksi beli (transaksi-ui.js); kepemilikan dihitung ulang dari riwayat
+    const r = G.ledger.add({ s, k: 'beli', d, lot, px: avg, fee: 0 });
+    if (!r.ok) return toast(r.msg);
+    toast(`Pembelian ${short(s)} dicatat di riwayat transaksi.`); e.target.reset(); return;
+  }
   const ex = pf.find(h => h.s === s);
   if (ex) { // gabungkan: harga rata-rata tertimbang, tanggal mulai = yang paling awal
     const tot = ex.lot + lot; ex.avg = (ex.avg * ex.lot + avg * lot) / tot; ex.lot = tot;
@@ -300,7 +306,7 @@ $('pfTable').addEventListener('change', e => {
 });
 $('pfTable').addEventListener('click', e => {
   const b = e.target.closest('[data-rm]');
-  if (b) { pf = pf.filter(h => h.s !== b.dataset.rm); store.set('pf', pf); renderPf(); refreshPf(); return; }
+  if (b) { if (G.ledger && !G.ledger.removeSym(b.dataset.rm)) return; pf = pf.filter(h => h.s !== b.dataset.rm); store.set('pf', pf); renderPf(); refreshPf(); return; }
   const tr = e.target.closest('tr[data-s]'); if (tr && !e.target.closest('button, input')) G.open(tr.dataset.s);
 });
 $('alForm').addEventListener('submit', e => {
@@ -358,11 +364,11 @@ function renderPf() {
   const tpl = tv - tc;
   $('pfSum').innerHTML = pf.length ? [
     ['Nilai portofolio', fmtRpFull(tv), ''], ['Modal', fmtRpFull(tc), ''],
-    ['Untung/rugi', `${fmtRpFull(tpl)} <small>(${fmtPct(pct(tv, tc))})</small>`, cls(tpl)], ['Hari ini', fmtRpFull(td), cls(td)],
+    ['Untung/rugi belum terealisasi', `${fmtRpFull(tpl)} <small>(${fmtPct(pct(tv, tc))})</small>`, cls(tpl)], ['Hari ini', fmtRpFull(td), cls(td)],
   ].map(([k, v, c]) => `<div class="card kpi"><span class="muted small">${k}</span><b class="${c}">${v}</b></div>`).join('') : '';
   $('pfTable').innerHTML = pf.length ? `<thead><tr><th>Kode</th><th class="n">Lot</th><th class="n">Harga rata²</th><th>Mulai</th><th class="n">Harga terakhir</th><th class="n">Nilai</th><th class="n">Untung/rugi</th><th class="n">Hari ini</th><th class="n">Porsi</th><th></th></tr></thead><tbody>${
     rows.map(r => `<tr data-s="${esc(r.h.s)}"><td><b>${esc(short(r.h.s))}</b><span class="nm">${esc(INFO[r.h.s]?.name || r.q.name || '')}</span></td>
-      <td class="n">${fmtNum(r.h.lot, '', 0)}</td><td class="n">${fmtNum(r.h.avg, r.cur)}</td><td><input type="date" class="pf-d" data-d="${esc(r.h.s)}" value="${esc(r.h.d || '')}" max="${pfToday()}" aria-label="Tanggal mulai ${esc(short(r.h.s))}"></td><td class="n${pfPrev[r.h.s] != null && r.price != null && r.price !== pfPrev[r.h.s] ? (r.price > pfPrev[r.h.s] ? ' flash-up' : ' flash-dn') : ''}">${fmtNum(r.price, r.cur)}</td>
+      <td class="n">${fmtNum(r.h.lot, '', 0)}</td><td class="n">${fmtNum(r.h.avg, r.cur)}</td><td><input type="date" class="pf-d" data-d="${esc(r.h.s)}" value="${esc(r.h.d || '')}" max="${pfToday()}" aria-label="Tanggal mulai ${esc(short(r.h.s))}"${G.ledger && G.ledger.has(r.h.s) ? ' disabled title="Mengikuti riwayat transaksi"' : ''}></td><td class="n${pfPrev[r.h.s] != null && r.price != null && r.price !== pfPrev[r.h.s] ? (r.price > pfPrev[r.h.s] ? ' flash-up' : ' flash-dn') : ''}">${fmtNum(r.price, r.cur)}</td>
       <td class="n">${fmtMoney(r.val, r.cur)}</td><td class="n ${cls(r.pl)}">${fmtMoney(r.pl, r.cur)}<span class="nm">${fmtPct(pct(r.val, r.cost))}</span></td>
       <td class="n ${cls(r.day)}">${fmtMoney(r.day, r.cur)}</td><td class="n">${tv && r.idr && r.val != null ? fmtNum(r.val / tv * 100, '', 1) + '%' : '—'}</td>
       <td><button type="button" class="xbtn" data-rm="${esc(r.h.s)}" aria-label="Hapus ${esc(r.h.s)}">×</button></td></tr>`).join('')}</tbody>`

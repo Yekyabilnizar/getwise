@@ -73,3 +73,12 @@
 .ak-tbl td{padding:9px 12px}
 .pf-d{height:32px;padding:0 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit;font-size:13px}
 .ak-iv{margin:0 0 10px}
+
+/* riwayat transaksi (transaksi-ui.js) */
+.row-form label[hidden]{display:none}
+.tx-sum{margin:6px 0 12px}
+.tx-sum .kpi b{font-size:clamp(15px,1.5vw,19px)}
+.tx-k{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;background:var(--chip)}
+.tx-beli{color:#22c55e}.tx-jual{color:#f97316}.tx-dividen{color:#3b82f6}
+#txMore{margin-top:8px}
+.pf-d:disabled{opacity:.6;cursor:not-allowed}
