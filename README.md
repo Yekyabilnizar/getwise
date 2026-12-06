@@ -20,6 +20,11 @@
 
 Alternatif tanpa Git: jalankan build di komputer, lalu Cloudflare Pages → "Upload assets" → seret folder `dist`.
 
+## SEO
+- `SITE_UPDATED` di `build.py` dipakai untuk `<lastmod>` sitemap dan `dateModified`. Ubah hanya saat isi situs benar-benar berubah (bukan tiap build).
+- Sitemap memuat pasangan bahasa (hreflang). Halaman 404 diberi `noindex`.
+- Bila `CONTACT_EMAIL` kosong, halaman Kontak/Privasi menautkan formulir masukan, bukan tautan email kosong.
+
 ## Memperbarui aturan
 Ubah `RULES` di `finance.js` (mis. batas upah JP tiap Maret), jalankan `node tests/test.js`, ubah `RULES_UPDATED` di `build.py`, lalu build ulang.
 
