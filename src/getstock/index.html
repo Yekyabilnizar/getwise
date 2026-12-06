@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="/getstock/pola.css">
 <link rel="stylesheet" href="/getstock/risiko.css">
 <link rel="stylesheet" href="/getstock/gabungan.css">
+<link rel="stylesheet" href="/getstock/beranda.css">
 <script>try{document.documentElement.dataset.theme=JSON.parse(localStorage.getItem("theme")||'""')||"dark"}catch(e){}</script>
 </head>
 <body>
@@ -38,6 +39,7 @@
 </header>
 
 <nav class="tabs" id="tabs" aria-label="Menu GetStock">
+  <a href="#beranda" data-v="beranda">Beranda</a>
   <a href="#pasar" data-v="pasar">Pasar</a>
   <a href="#saham" data-v="saham" id="tabSaham">Grafik &amp; analisis</a>
   <a href="#multi" data-v="multi">Multi grafik</a>
@@ -72,6 +74,41 @@
   </aside>
 
   <main class="main">
+  <!-- ============ BERANDA ============ -->
+  <div class="view" id="v-beranda" hidden>
+    <div class="vhead"><div><h1>Pasar hari ini</h1><p class="muted" id="brSub">Memuat data pasar…</p></div></div>
+    <section class="br-hero">
+      <div class="card br-idx">
+        <div class="br-idx-top"><div><div class="sym" id="brIdxLab">IHSG</div><div class="price" id="brIdxPx">—</div><div class="chg" id="brIdxChg"></div></div>
+          <div class="br-breadth" id="brBreadth"></div></div>
+        <div class="br-spark" id="brIdxSpark"></div>
+      </div>
+      <div class="card br-moodc">
+        <h2>Suasana teknikal</h2>
+        <div id="brMood"><p class="muted small">Memuat…</p></div>
+      </div>
+    </section>
+    <div class="glob br-glob" id="brGlob"></div>
+    <section class="grid3">
+      <div class="card"><div class="br-h"><h2>Naik terbanyak</h2><a href="#pasar">Semua</a></div><ol class="rank" id="brGain"></ol></div>
+      <div class="card"><div class="br-h"><h2>Turun terbanyak</h2><a href="#pasar">Semua</a></div><ol class="rank" id="brLose"></ol></div>
+      <div class="card"><div class="br-h"><h2>Paling aktif</h2><a href="#pasar">Semua</a></div><ol class="rank" id="brAct"></ol></div>
+    </section>
+    <p class="muted small br-info" id="brTechInfo">Memuat sinyal &amp; pola…</p>
+    <section class="br-two">
+      <div class="card"><div class="br-h"><h2>Sinyal harian baru berubah</h2><span class="muted small" id="brChN"></span></div>
+        <div class="br-cols"><div><h3 class="up">Membaik</h3><ol class="rank br-list" id="brChUp"></ol></div><div><h3 class="dn">Melemah</h3><ol class="rank br-list" id="brChDn"></ol></div></div></div>
+      <div class="card"><div class="br-h"><h2>Pola baru</h2><span class="muted small" id="brPatN"></span></div><ol class="rank br-list" id="brPat"></ol></div>
+    </section>
+    <section class="card">
+      <div class="br-h"><h2>Sinyal terkuat, searah harian · mingguan · bulanan</h2><a href="#gabungan">Screener gabungan</a></div>
+      <div class="br-cols"><div><h3 class="up">Beli kuat</h3><ol class="rank" id="brBuy"></ol></div><div><h3 class="dn">Jual kuat</h3><ol class="rank" id="brSell"></ol></div></div>
+    </section>
+    <h2 class="br-sec">Hasil teratas Screener gabungan</h2>
+    <div class="br-presets" id="brPresets"></div>
+    <p class="muted small">Beranda merangkum data, <b>bukan rekomendasi</b> beli/jual. Harga IDX dari Yahoo Finance tertunda sekitar 10 menit; sinyal, pola, dan hasil screener dihitung ulang server secara bertahap (teknikal tiap ±6 jam, fundamental tiap ±3 hari).</p>
+  </div>
+
   <!-- ============ PASAR ============ -->
   <div class="view" id="v-pasar" hidden>
     <div class="vhead"><div><h1 id="pasarTitle">Ringkasan pasar hari ini</h1><p class="muted" id="pasarSub">Memuat data pasar…</p></div></div>
@@ -490,7 +527,9 @@
 <script src="/getstock/draw.js"></script>
 <script src="/getstock/pola.js"></script>
 <script src="/getstock/pola-ui.js"></script>
+<script src="/getstock/gabungan-filter.js"></script>
 <script src="/getstock/gabungan.js"></script>
+<script src="/getstock/beranda.js"></script>
 <script src="/getstock/ticker.js"></script>
 <script src="/getstock/akun.js"></script>
 </body>
