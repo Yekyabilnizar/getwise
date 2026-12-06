@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="/getstock/style.css">
 <link rel="stylesheet" href="/getstock/akun.css">
+<link rel="stylesheet" href="/getstock/valuasi.css">
 <script>try{document.documentElement.dataset.theme=JSON.parse(localStorage.getItem("theme")||'""')||"dark"}catch(e){}</script>
 </head>
 <body>
@@ -39,6 +40,7 @@
   <a href="#multi" data-v="multi">Multi grafik</a>
   <a href="#screener" data-v="screener">Screener</a>
   <a href="#prediksi" data-v="prediksi">Prediksi</a>
+  <a href="#valuasi" data-v="valuasi">Valuasi &amp; keuangan</a>
   <a href="#backtest" data-v="backtest">Backtest</a>
   <a href="#bandingkan" data-v="bandingkan">Bandingkan</a>
   <a href="#korelasi" data-v="korelasi">Korelasi &amp; sektor</a>
@@ -155,6 +157,37 @@
       <p class="muted small" id="pdBtNote"></p>
     </div>
     <div class="pd-warn"><b>Penting:</b> prediksi ini dihitung otomatis dari pola harga masa lalu dan <b>bukan saran investasi</b>. Harga saham dipengaruhi berita, laporan keuangan, dan sentimen yang tidak bisa ditangkap model. Gunakan sebagai salah satu bahan pertimbangan, perhatikan rentang ketidakpastiannya, dan selalu kelola risiko.</div>
+  </div>
+
+  <!-- ============ VALUASI & KEUANGAN (valuasi.js) ============ -->
+  <div class="view" id="v-valuasi" hidden>
+    <div class="vhead"><div><h1>Valuasi &amp; laporan keuangan</h1><p class="muted">Perkiraan harga wajar (Graham, DCF, PER/PBV historis), tren keuangan 5 tahun, dan Piotroski F-score dari laporan tahunan.</p></div></div>
+    <div class="pd-ctl">
+      <form id="vlForm" class="cmp-form"><input id="vlSym" list="uniList" placeholder="Kode saham, mis. BBCA" aria-label="Kode saham"><button class="btn-s" type="submit">Analisis</button></form>
+    </div>
+    <p id="vlMsg" class="card muted">Memuat…</p>
+    <div id="vlBody" hidden>
+      <section class="card"><h2 id="vlTitle"></h2><p class="muted small" id="vlNote"></p><div id="vlSum"></div></section>
+      <div class="vl-grid">
+        <section class="card" id="vlGraham"></section>
+        <section class="card"><h2>DCF sederhana</h2>
+          <div id="vlDcfIn" class="vl-dcf-in">
+            <label>Arus kas dasar<select id="vlBasis"><option value="fcf">FCF per saham (rata-rata 3 tahun)</option><option value="eps">Laba per saham (EPS) terakhir</option></select></label>
+            <label>Pertumbuhan tahun 1–5 (%)<input id="vlG" type="number" step="0.5" min="-20" max="40" inputmode="decimal"></label>
+            <label>Pertumbuhan terminal (%)<input id="vlGT" type="number" step="0.5" min="0" max="8" inputmode="decimal"></label>
+            <label>Tingkat diskonto (%)<input id="vlR" type="number" step="0.5" min="3" max="30" inputmode="decimal"></label>
+            <button type="button" class="ghost" id="vlReset">Kembalikan asumsi awal</button>
+          </div>
+          <div id="vlDcfOut"></div>
+          <p class="muted small">Tahun 1–5 tumbuh sesuai asumsi, tahun 6–10 melambat bertahap ke pertumbuhan terminal, lalu dihitung nilai terminalnya. Asumsi awal: pertumbuhan dari CAGR laba (dibatasi 0–15%), diskonto 12% untuk IDX dan 9% untuk saham AS. Ubah angkanya sesuai keyakinanmu.</p>
+        </section>
+      </div>
+      <section class="card" id="vlMult"></section>
+      <section class="card"><h2>Tren laporan keuangan</h2><p class="small vl-cagr" id="vlCagr"></p><div class="vl-trend" id="vlTrend"></div>
+        <details class="vl-det"><summary>Lihat tabel angka</summary><div class="scroll"><table class="tbl vl-tbl" id="vlTbl"></table></div></details></section>
+      <section class="card" id="vlPio"></section>
+    </div>
+    <div class="pd-warn"><b>Bukan rekomendasi:</b> semua angka dihitung otomatis dari laporan tahunan di Yahoo Finance dengan asumsi sederhana, dan bisa berbeda dari laporan resmi emiten. Harga wajar sangat bergantung pada asumsi; gunakan sebagai bahan belajar dan pembanding, cek laporan keuangan di <a href="https://www.idx.co.id/id/perusahaan-tercatat/laporan-keuangan-dan-tahunan" target="_blank" rel="noopener">IDX</a>, dan putuskan sendiri risikonya.</div>
   </div>
 
   <!-- ============ BACKTEST ============ -->
@@ -371,6 +404,8 @@
 <script src="/getstock/multi.js"></script>
 <script src="/getstock/strategi.js"></script>
 <script src="/getstock/backtest.js"></script>
+<script src="/getstock/valuasi-calc.js"></script>
+<script src="/getstock/valuasi.js"></script>
 <script src="/getstock/korelasi.js"></script>
 <script src="/getstock/kalender.js"></script>
 <script src="/getstock/berita.js"></script>

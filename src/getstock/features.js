@@ -119,7 +119,7 @@ const chartOpts = {
 };
 
 /* ---------- router ---------- */
-const VIEWS = ['pasar', 'saham', 'multi', 'screener', 'prediksi', 'backtest', 'bandingkan', 'korelasi', 'kalender', 'portofolio'];
+const VIEWS = ['pasar', 'saham', 'multi', 'screener', 'prediksi', 'valuasi', 'backtest', 'bandingkan', 'korelasi', 'kalender', 'portofolio'];
 G.view = null;
 function show(v, fromOpen) {
   if (!VIEWS.includes(v)) v = 'pasar';
