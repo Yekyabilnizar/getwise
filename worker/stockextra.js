@@ -10,6 +10,7 @@ async function cached(keyUrl, ttl, ctx, make) {
   const cache = cacheOf(), key = new Request(keyUrl);
   if (cache) { const hit = await cache.match(key); if (hit) return hit.json(); }
   const data = await make();
+  if (typeof ttl === 'function') ttl = ttl(data);
   if (cache) {
     const p = cache.put(key, new Response(JSON.stringify(data), { headers: { 'content-type': 'application/json', 'cache-control': `public, max-age=${ttl}` } }));
     ctx && ctx.waitUntil ? ctx.waitUntil(p) : await p;
@@ -69,15 +70,32 @@ export async function news(symbol, name, ctx) {
   symbol = String(symbol || '').trim().toUpperCase();
   if (!SYM.test(symbol)) throw err('Simbol tidak valid', 400);
   name = String(name || '').replace(/[^\p{L}\p{N} .&-]/gu, '').replace(/\b(PT|Tbk|Inc|Corp|Corporation|Ltd)\b\.?/gi, '').trim().slice(0, 60);
-  return cached(`https://getstock.cache/news1/${encodeURIComponent(symbol)}`, 900, ctx, async () => {
+  // hasil kosong (Google/Yahoo sedang menolak) hanya disimpan 2 menit supaya cepat dicoba lagi
+  return cached(`https://getstock.cache/news2/${encodeURIComponent(symbol)}`, d => (d.items.length ? 900 : 120), ctx, async () => {
     const id = symbol.endsWith('.JK'), code = symbol.replace(/\.JK$/, '').replace(/^\^/, '');
-    const q = id ? `${code} saham${name ? ' OR "' + name + '"' : ''}` : `${code} stock${name ? ' OR "' + name + '"' : ''}`;
-    const gUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(q + ' when:30d')}&hl=${id ? 'id&gl=ID&ceid=ID:id' : 'en-US&gl=US&ceid=US:en'}`;
+    const word = id ? 'saham' : 'stock', src = { google: 0, yahoo: 0, googleStatus: null };
+    const gFetch = async q => {
+      const gUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(q + ' when:30d')}&hl=${id ? 'id&gl=ID&ceid=ID:id' : 'en-US&gl=US&ceid=US:en'}`;
+      try {
+        const r = await fetch(gUrl, { headers: { 'user-agent': UA, accept: 'application/rss+xml, text/xml' } });
+        src.googleStatus = r.status;
+        return r.ok ? parseRss(await r.text()) : [];
+      } catch (e) { src.googleStatus = 'error'; return []; }
+    };
+    const googleNews = async () => {
+      let g = await gFetch(`${code} ${word}${name ? ' OR "' + name + '"' : ''}`);
+      // kueri gabungan kadang kosong: coba lagi dengan kueri paling sederhana
+      if (!g.length) g = await gFetch(name ? `"${name}"` : `"${code}"`);
+      if (!g.length && name) g = await gFetch(`${code} ${word}`);
+      src.google = g.length;
+      return g;
+    };
     const [g, y] = await Promise.all([
-      fetch(gUrl, { headers: { 'user-agent': UA, accept: 'application/rss+xml, text/xml' } }).then(r => (r.ok ? r.text() : '')).then(parseRss).catch(() => []),
+      googleNews(),
       yahoo(`/v1/finance/search?q=${encodeURIComponent(symbol)}&quotesCount=0&newsCount=10&listsCount=0`, ctx, 900)
         .then(j => (j.news || []).map(n => ({ title: n.title, link: n.link, time: n.providerPublishTime || 0, publisher: n.publisher || '' }))).catch(() => []),
     ]);
+    src.yahoo = y.length;
     const seen = new Set(), items = [];
     [...g, ...y].sort((a, b) => b.time - a.time).forEach(n => {
       const k = n.title.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 60);
@@ -86,6 +104,6 @@ export async function news(symbol, name, ctx) {
     });
     const top = items.slice(0, 20);
     const sum = top.reduce((a, n) => ({ pos: a.pos + (n.score > 0), neg: a.neg + (n.score < 0), neu: a.neu + (n.score === 0) }), { pos: 0, neg: 0, neu: 0 });
-    return { symbol, fetchedAt: Date.now(), items: top, summary: sum };
+    return { symbol, fetchedAt: Date.now(), items: top, summary: sum, sources: src };
   });
 }
