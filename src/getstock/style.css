@@ -530,3 +530,4 @@ html[data-theme=light] .dedit,html[data-theme=light] .wheel-hint{box-shadow:0 8p
 .kd-tip{margin:0 0 12px}
 #kdTop .nm{display:block;color:var(--mut);font-size:12px}
 #btTrades td{white-space:nowrap}
+a.btn-s{display:inline-flex;align-items:center;text-decoration:none}

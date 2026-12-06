@@ -415,7 +415,7 @@ G.onStock = async (daily, view, keepView) => {
 function renderActions(d) {
   let bar = document.getElementById('actBar');
   if (!bar) { bar = document.createElement('div'); bar.id = 'actBar'; bar.className = 'actbar'; document.querySelector('#v-saham .quote > div').appendChild(bar); }
-  bar.innerHTML = `<button type="button" class="btn-s ghost2" id="aWatch">+ Watchlist</button><button type="button" class="btn-s ghost2" id="aCmp">Bandingkan</button><button type="button" class="btn-s ghost2" id="aAlert">🔔 Pasang alert</button>`;
+  bar.innerHTML = `<button type="button" class="btn-s ghost2" id="aWatch">+ Watchlist</button><button type="button" class="btn-s ghost2" id="aCmp">Bandingkan</button><button type="button" class="btn-s ghost2" id="aAlert">🔔 Pasang alert</button>${/^\^/.test(d.symbol) ? '' : `<a class="btn-s ghost2" id="aPage" href="/saham/${encodeURIComponent(d.symbol.replace(/\.JK$/, ''))}" title="Halaman ringkasan: harga, fundamental, dividen, dan tanya-jawab">📄 Ringkasan &amp; FAQ</a>`}`;
   $('aWatch').onclick = () => { G.addWatch(d.symbol); toast(short(d.symbol) + ' ditambahkan ke watchlist.'); };
   $('aCmp').onclick = () => G.compareWith(d.symbol);
   $('aAlert').onclick = () => G.alertFor(d.symbol, cur.daily?.price);
