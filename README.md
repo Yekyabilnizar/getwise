@@ -77,11 +77,12 @@ Ubah `RULES` di `finance.js` (mis. batas upah JP tiap Maret), jalankan `node tes
 ## Akun, sinkronisasi cloud, dan alert Telegram/email (GetStock)
 - Backend: `worker/akun.js` (`/api/akun/*`), database Cloudflare D1 (binding `DB`, nama `getstock`). Tabel dibuat otomatis saat pertama dipakai; database dibuat otomatis oleh `wrangler deploy` (auto-provisioning, perlu izin token **D1: Edit**).
 - Frontend: `src/getstock/akun.js` + `akun.css` (tombol Masuk di header, dialog akun, catatan di kartu Alert harga). Modul lain tetap memakai `GS.store`; `akun.js` membungkus `store.set` untuk mengunggah perubahan dan mengirim event `storage` saat data dari cloud masuk.
-- Yang tersinkron: `watch_id`, `watch_us`, `pf`, `alerts`, `screeners` (yang lebih baru menang; saat pertama masuk, data lokal digabung ke cloud).
+- Yang tersinkron: `watch_id`, `watch_us`, `pf`, `alerts`, `screeners`, `tx` (yang lebih baru menang; saat pertama masuk, data lokal digabung ke cloud).
 - Login: Telegram (kode + tombol Start di bot, tanpa /setdomain) atau email magic link (opsional, lewat Resend).
 - Cron Trigger `*/5 * * * *` (`runAlerts`): cek harga alert aktif selama jam bursa (IDX/AS; kripto/valas kapan saja), maks. 30 simbol & 15 notifikasi per putaran, lalu kirim ke Telegram/email. Alert yang tercapai dicatat di tabel `hits` supaya tidak terkirim dua kali; "Aktifkan lagi" memberi `armed` baru.
 - Pengaturan Worker: Secret `TG_BOT_TOKEN` (wajib untuk Telegram; webhook & menu bot dipasang otomatis), Secret `RESEND_API_KEY` dan Text `MAIL_FROM` (opsional, untuk email).
 - Perintah bot: `/alert` (daftar alert aktif), `/mati`, `/nyala`.
+- Riwayat transaksi portofolio: `src/getstock/transaksi.js` (rumus murni, diuji `tests/transaksi.test.mjs`) + `transaksi-ui.js` (kartu *Riwayat transaksi* di menu Portofolio). Transaksi beli/jual/dividen (+ fee) disimpan di kunci `tx`; kepemilikan `pf` untuk kode yang punya transaksi dihitung ulang dari riwayat (metode harga rata-rata), jadi tabel Kepemilikan, analisis risiko, dan halaman Akun tetap membaca `pf`. Kode tanpa transaksi (data lama) tetap dipakai apa adanya dan otomatis jadi "saldo awal" saat transaksi pertamanya dicatat. Grafik Akun mengikuti transaksi dan menampilkan untung terealisasi, dividen, dan fee.
 
 ## Screener gabungan (fundamental + teknikal)
 - Menu **Screener gabungan** (`src/getstock/gabungan.js` + `gabungan.css`): saring semua saham di `symbols.json` (±278 IDX + ±51 AS) sekaligus dengan margin of safety nilai wajar, Piotroski F-score, sinyal harian/mingguan/bulanan, pola 10 hari terakhir, rating RS vs IHSG/S&P 500, plus sektor, nilai transaksi, PER, ROE, dan uptrend. Ada 6 kombinasi siap pakai; filter disimpan di localStorage (`gbF`).

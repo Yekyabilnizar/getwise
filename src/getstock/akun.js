@@ -7,7 +7,7 @@ const G = window.GS;
 const { store, esc } = G;
 const $ = id => document.getElementById(id);
 const API = '/api/akun';
-const KEYS = ['watch_id', 'watch_us', 'pf', 'alerts', 'screeners'];
+const KEYS = ['watch_id', 'watch_us', 'pf', 'alerts', 'screeners', 'tx'];
 const TKEY = 'gs_token', TS = 'gs_sync_t';
 const raw = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} } };
 

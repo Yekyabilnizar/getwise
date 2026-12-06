@@ -382,7 +382,24 @@
       </form>
       <div class="scroll"><table class="tbl" id="pfTable"></table></div>
       <div class="alloc" id="pfAlloc"></div>
-      <p class="muted small" id="pfDateHint">1 lot = 100 lembar untuk saham IDX. Untuk saham luar negeri, isi jumlah lembar dibagi 100. <b>Tanggal beli</b> (kosong = hari ini) dipakai grafik nilai portofolio di halaman Akun; bisa diubah di kolom Mulai.</p>
+      <p class="muted small" id="pfDateHint">1 lot = 100 lembar untuk saham IDX. Untuk saham luar negeri, isi jumlah lembar dibagi 100. Formulir ini mencatat <b>transaksi beli</b> (tanggal kosong = hari ini). Untuk jual sebagian, dividen, dan fee, pakai <b>Riwayat transaksi</b> di bawah. Kolom Mulai hanya bisa diubah untuk saham yang belum punya riwayat transaksi.</p>
+    </section>
+    <section class="card" id="txCard">
+      <h2>Riwayat transaksi</h2>
+      <form id="txForm" class="row-form">
+        <label>Jenis<select id="txK"><option value="beli">Beli</option><option value="jual">Jual</option><option value="dividen">Dividen</option></select></label>
+        <label>Kode<input id="txSym" list="uniList" required placeholder="BBCA"></label>
+        <label>Tanggal<input id="txDate" type="date"></label>
+        <label class="tx-trade">Lot<input id="txLot" type="number" min="1" step="1" inputmode="numeric" placeholder="10"></label>
+        <label class="tx-trade">Harga per lembar<input id="txPx" type="number" min="0" step="any" inputmode="decimal" placeholder="9000"></label>
+        <label class="tx-trade tx-fee">Fee + pajak (Rp)<input id="txFee" type="number" min="0" step="any" inputmode="decimal" placeholder="0"></label>
+        <label class="tx-amt" hidden>Dividen diterima (Rp)<input id="txAmt" type="number" min="0" step="any" inputmode="decimal" placeholder="150000"></label>
+        <button class="btn-s" type="submit">Catat</button>
+      </form>
+      <div class="pf-sum tx-sum" id="txSum"></div>
+      <div class="scroll"><table class="tbl" id="txTable"></table></div>
+      <button type="button" class="linkbtn" id="txMore" hidden></button>
+      <p class="muted small">Jual sebagian memakai metode <b>harga rata-rata</b>: untung/rugi terealisasi = (harga jual − harga rata-rata) × lembar terjual. Fee dan pajak dicatat terpisah dan mengurangi hasil bersih. Tanggal kosong = hari ini. Kepemilikan di atas dihitung otomatis dari riwayat ini.</p>
     </section>
     <section class="card" id="rkCard">
       <h2>Analisis risiko portofolio</h2>
@@ -525,6 +542,8 @@
 <script src="/getstock/valuasi-calc.js"></script>
 <script src="/getstock/valuasi.js"></script>
 <script src="/getstock/korelasi.js"></script>
+<script src="/getstock/transaksi.js"></script>
+<script src="/getstock/transaksi-ui.js"></script>
 <script src="/getstock/risiko.js"></script>
 <script src="/getstock/risiko-ui.js"></script>
 <script src="/getstock/kalender.js"></script>
