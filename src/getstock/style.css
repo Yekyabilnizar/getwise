@@ -531,3 +531,4 @@ html[data-theme=light] .dedit,html[data-theme=light] .wheel-hint{box-shadow:0 8p
 #kdTop .nm{display:block;color:var(--mut);font-size:12px}
 #btTrades td{white-space:nowrap}
 a.btn-s{display:inline-flex;align-items:center;text-decoration:none}
+.side-detail{display:flex;align-items:center;gap:6px;margin:12px 0 10px;padding:10px 12px;border-radius:10px;border:1px solid var(--line2);background:rgba(var(--wellR),.6);color:var(--ink);font-size:13px;font-weight:600;text-decoration:none}.side-detail[hidden]{display:none}.side-detail b{color:var(--acc)}.side-detail i{margin-left:auto;font-style:normal;color:var(--mut)}.side-detail:hover{border-color:var(--acc)}
