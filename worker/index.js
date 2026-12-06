@@ -114,6 +114,7 @@ async function serveStock(request, env, url, h, ctx) {
   if (p === '/belajar/') return belajarIndex(h);
   const bm = p.match(/^\/belajar\/([a-z0-9-]{1,80})\/?$/);
   if (bm) return p.endsWith('/') ? moved(`https://${h.stock}/belajar/${bm[1]}`) : belajarPage(env, url, h, bm[1]);
+  if (p === '/cek' || p === '/cek/') return (await import('./cek.js')).cekPage();
   if (p === '/saham/') return stockIndex(env, url, h);
   const m = p.match(/^\/saham\/([A-Za-z0-9.]{1,10})\/?$/);
   if (m) return stockPage(request, env, url, ctx, h, m[1]);
