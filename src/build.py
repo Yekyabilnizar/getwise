@@ -137,7 +137,11 @@ def main():
     syms = []
     for var, mkt in (("UNI_ID", "id"), ("UNI_US", "us")):
         block = re.search(var + r" = \[(.*?)\n\];", feat, re.S).group(1)
-        syms += [dict(code=c, name=n, sector=sec, market=mkt) for c, n, sec in re.findall(r"\['([A-Z0-9.]+)', '((?:[^'\\]|\\.)*)', '([^']*)'\]", block)]
+        syms += [dict(code=c, name=n, sector=sec, market=mkt, pop=True) for c, n, sec in re.findall(r"\['([A-Z0-9.]+)', '((?:[^'\\]|\\.)*)', '([^']*)'\]", block)]
+    # emiten IDX tambahan (hanya untuk halaman SEO /saham/ dan sitemap, tidak masuk screener)
+    known = {x["code"] for x in syms}
+    extra = json.loads((ROOT / "getstock" / "emiten-id.json").read_text(encoding="utf-8"))
+    syms += [dict(code=x["code"], name=x["name"], sector=x["sector"], market="id") for x in extra if x["code"] not in known]
     (DIST / "getstock" / "symbols.json").write_text(json.dumps(syms, ensure_ascii=False), encoding="utf-8")
     name = CONFIG["name1"] + CONFIG["name2"]
     urls = []

@@ -1,0 +1,1102 @@
+[
+{
+"code": "BJBR",
+"name": "Bank Pembangunan Daerah Jawa Barat dan Banten",
+"sector": "Keuangan"
+},
+{
+"code": "BJTM",
+"name": "Bank Pembangunan Daerah Jawa Timur",
+"sector": "Keuangan"
+},
+{
+"code": "BDMN",
+"name": "Bank Danamon Indonesia",
+"sector": "Keuangan"
+},
+{
+"code": "BNLI",
+"name": "Bank Permata",
+"sector": "Keuangan"
+},
+{
+"code": "PNBN",
+"name": "Bank Pan Indonesia",
+"sector": "Keuangan"
+},
+{
+"code": "MEGA",
+"name": "Bank Mega",
+"sector": "Keuangan"
+},
+{
+"code": "NISP",
+"name": "Bank OCBC NISP",
+"sector": "Keuangan"
+},
+{
+"code": "BTPS",
+"name": "Bank BTPN Syariah",
+"sector": "Keuangan"
+},
+{
+"code": "BBYB",
+"name": "Bank Neo Commerce",
+"sector": "Keuangan"
+},
+{
+"code": "BANK",
+"name": "Bank Aladin Syariah",
+"sector": "Keuangan"
+},
+{
+"code": "AGRO",
+"name": "Bank Raya Indonesia",
+"sector": "Keuangan"
+},
+{
+"code": "BBHI",
+"name": "Allo Bank Indonesia",
+"sector": "Keuangan"
+},
+{
+"code": "BNII",
+"name": "Bank Maybank Indonesia",
+"sector": "Keuangan"
+},
+{
+"code": "BTPN",
+"name": "Bank SMBC Indonesia",
+"sector": "Keuangan"
+},
+{
+"code": "MAYA",
+"name": "Bank Mayapada Internasional",
+"sector": "Keuangan"
+},
+{
+"code": "BBKP",
+"name": "Bank KB Bukopin",
+"sector": "Keuangan"
+},
+{
+"code": "AMAR",
+"name": "Bank Amar Indonesia",
+"sector": "Keuangan"
+},
+{
+"code": "BGTG",
+"name": "Bank Ganesha",
+"sector": "Keuangan"
+},
+{
+"code": "BINA",
+"name": "Bank Ina Perdana",
+"sector": "Keuangan"
+},
+{
+"code": "BACA",
+"name": "Bank Capital Indonesia",
+"sector": "Keuangan"
+},
+{
+"code": "MCOR",
+"name": "Bank China Construction Bank Indonesia",
+"sector": "Keuangan"
+},
+{
+"code": "BABP",
+"name": "Bank MNC Internasional",
+"sector": "Keuangan"
+},
+{
+"code": "BCIC",
+"name": "Bank JTrust Indonesia",
+"sector": "Keuangan"
+},
+{
+"code": "DNAR",
+"name": "Bank Oke Indonesia",
+"sector": "Keuangan"
+},
+{
+"code": "BSIM",
+"name": "Bank Sinarmas",
+"sector": "Keuangan"
+},
+{
+"code": "SDRA",
+"name": "Bank Woori Saudara Indonesia",
+"sector": "Keuangan"
+},
+{
+"code": "BMAS",
+"name": "Bank Maspion Indonesia",
+"sector": "Keuangan"
+},
+{
+"code": "NOBU",
+"name": "Bank Nationalnobu",
+"sector": "Keuangan"
+},
+{
+"code": "BVIC",
+"name": "Bank Victoria International",
+"sector": "Keuangan"
+},
+{
+"code": "ADMF",
+"name": "Adira Dinamika Multi Finance",
+"sector": "Keuangan"
+},
+{
+"code": "BFIN",
+"name": "BFI Finance Indonesia",
+"sector": "Keuangan"
+},
+{
+"code": "CFIN",
+"name": "Clipan Finance Indonesia",
+"sector": "Keuangan"
+},
+{
+"code": "WOMF",
+"name": "Wahana Ottomitra Multiartha",
+"sector": "Keuangan"
+},
+{
+"code": "PNLF",
+"name": "Panin Financial",
+"sector": "Keuangan"
+},
+{
+"code": "PNIN",
+"name": "Paninvest",
+"sector": "Keuangan"
+},
+{
+"code": "SRTG",
+"name": "Saratoga Investama Sedaya",
+"sector": "Keuangan"
+},
+{
+"code": "TUGU",
+"name": "Asuransi Tugu Pratama Indonesia",
+"sector": "Keuangan"
+},
+{
+"code": "LIFE",
+"name": "Asuransi Jiwa Sinarmas MSIG",
+"sector": "Keuangan"
+},
+{
+"code": "PANS",
+"name": "Panin Sekuritas",
+"sector": "Keuangan"
+},
+{
+"code": "TRIM",
+"name": "Trimegah Sekuritas Indonesia",
+"sector": "Keuangan"
+},
+{
+"code": "PTRO",
+"name": "Petrosea",
+"sector": "Energi"
+},
+{
+"code": "BUMI",
+"name": "Bumi Resources",
+"sector": "Energi"
+},
+{
+"code": "INDY",
+"name": "Indika Energy",
+"sector": "Energi"
+},
+{
+"code": "DOID",
+"name": "Delta Dunia Makmur",
+"sector": "Energi"
+},
+{
+"code": "BSSR",
+"name": "Baramulti Suksessarana",
+"sector": "Energi"
+},
+{
+"code": "GEMS",
+"name": "Golden Energy Mines",
+"sector": "Energi"
+},
+{
+"code": "KKGI",
+"name": "Resource Alam Indonesia",
+"sector": "Energi"
+},
+{
+"code": "DSSA",
+"name": "Dian Swastatika Sentosa",
+"sector": "Energi"
+},
+{
+"code": "ELSA",
+"name": "Elnusa",
+"sector": "Energi"
+},
+{
+"code": "ENRG",
+"name": "Energi Mega Persada",
+"sector": "Energi"
+},
+{
+"code": "RAJA",
+"name": "Rukun Raharja",
+"sector": "Energi"
+},
+{
+"code": "TOBA",
+"name": "TBS Energi Utama",
+"sector": "Energi"
+},
+{
+"code": "ABMM",
+"name": "ABM Investama",
+"sector": "Energi"
+},
+{
+"code": "MBAP",
+"name": "Mitrabara Adiperdana",
+"sector": "Energi"
+},
+{
+"code": "DEWA",
+"name": "Darma Henwa",
+"sector": "Energi"
+},
+{
+"code": "BYAN",
+"name": "Bayan Resources",
+"sector": "Energi"
+},
+{
+"code": "AADI",
+"name": "Adaro Andalan Indonesia",
+"sector": "Energi"
+},
+{
+"code": "CUAN",
+"name": "Petrindo Jaya Kreasi",
+"sector": "Energi"
+},
+{
+"code": "SGER",
+"name": "Sumber Global Energy",
+"sector": "Energi"
+},
+{
+"code": "RMKE",
+"name": "RMK Energy",
+"sector": "Energi"
+},
+{
+"code": "TCPI",
+"name": "Transcoal Pacific",
+"sector": "Energi"
+},
+{
+"code": "NCKL",
+"name": "Trimegah Bangun Persada",
+"sector": "Barang baku"
+},
+{
+"code": "BRMS",
+"name": "Bumi Resources Minerals",
+"sector": "Barang baku"
+},
+{
+"code": "PSAB",
+"name": "J Resources Asia Pasifik",
+"sector": "Barang baku"
+},
+{
+"code": "ARCI",
+"name": "Archi Indonesia",
+"sector": "Barang baku"
+},
+{
+"code": "NICL",
+"name": "PAM Mineral",
+"sector": "Barang baku"
+},
+{
+"code": "SMBR",
+"name": "Semen Baturaja",
+"sector": "Barang baku"
+},
+{
+"code": "SMCB",
+"name": "Solusi Bangun Indonesia",
+"sector": "Barang baku"
+},
+{
+"code": "KRAS",
+"name": "Krakatau Steel",
+"sector": "Barang baku"
+},
+{
+"code": "ISSP",
+"name": "Steel Pipe Industry of Indonesia",
+"sector": "Barang baku"
+},
+{
+"code": "FASW",
+"name": "Fajar Surya Wisesa",
+"sector": "Barang baku"
+},
+{
+"code": "TKIM",
+"name": "Pabrik Kertas Tjiwi Kimia",
+"sector": "Barang baku"
+},
+{
+"code": "AVIA",
+"name": "Avia Avian",
+"sector": "Barang baku"
+},
+{
+"code": "EKAD",
+"name": "Ekadharma International",
+"sector": "Barang baku"
+},
+{
+"code": "IMPC",
+"name": "Impack Pratama Industri",
+"sector": "Barang baku"
+},
+{
+"code": "NIKL",
+"name": "Pelat Timah Nusantara",
+"sector": "Barang baku"
+},
+{
+"code": "ZINC",
+"name": "Kapuas Prima Coal",
+"sector": "Barang baku"
+},
+{
+"code": "DKFT",
+"name": "Central Omega Resources",
+"sector": "Barang baku"
+},
+{
+"code": "IFSH",
+"name": "Ifishdeco",
+"sector": "Barang baku"
+},
+{
+"code": "AGII",
+"name": "Samator Indo Gas",
+"sector": "Barang baku"
+},
+{
+"code": "ESSA",
+"name": "ESSA Industries Indonesia",
+"sector": "Barang baku"
+},
+{
+"code": "AALI",
+"name": "Astra Agro Lestari",
+"sector": "Konsumen primer"
+},
+{
+"code": "LSIP",
+"name": "PP London Sumatra Indonesia",
+"sector": "Konsumen primer"
+},
+{
+"code": "SIMP",
+"name": "Salim Ivomas Pratama",
+"sector": "Konsumen primer"
+},
+{
+"code": "TBLA",
+"name": "Tunas Baru Lampung",
+"sector": "Konsumen primer"
+},
+{
+"code": "DSNG",
+"name": "Dharma Satya Nusantara",
+"sector": "Konsumen primer"
+},
+{
+"code": "SSMS",
+"name": "Sawit Sumbermas Sarana",
+"sector": "Konsumen primer"
+},
+{
+"code": "TAPG",
+"name": "Triputra Agro Persada",
+"sector": "Konsumen primer"
+},
+{
+"code": "BWPT",
+"name": "Eagle High Plantations",
+"sector": "Konsumen primer"
+},
+{
+"code": "SGRO",
+"name": "Sampoerna Agro",
+"sector": "Konsumen primer"
+},
+{
+"code": "STAA",
+"name": "Sumber Tani Agung Resources",
+"sector": "Konsumen primer"
+},
+{
+"code": "CPRO",
+"name": "Central Proteina Prima",
+"sector": "Konsumen primer"
+},
+{
+"code": "MAIN",
+"name": "Malindo Feedmill",
+"sector": "Konsumen primer"
+},
+{
+"code": "ULTJ",
+"name": "Ultra Jaya Milk Industry",
+"sector": "Konsumen primer"
+},
+{
+"code": "ROTI",
+"name": "Nippon Indosari Corpindo",
+"sector": "Konsumen primer"
+},
+{
+"code": "GOOD",
+"name": "Garudafood Putra Putri Jaya",
+"sector": "Konsumen primer"
+},
+{
+"code": "CLEO",
+"name": "Sariguna Primatirta",
+"sector": "Konsumen primer"
+},
+{
+"code": "CMRY",
+"name": "Cisarua Mountain Dairy",
+"sector": "Konsumen primer"
+},
+{
+"code": "CAMP",
+"name": "Campina Ice Cream Industry",
+"sector": "Konsumen primer"
+},
+{
+"code": "DLTA",
+"name": "Delta Djakarta",
+"sector": "Konsumen primer"
+},
+{
+"code": "MLBI",
+"name": "Multi Bintang Indonesia",
+"sector": "Konsumen primer"
+},
+{
+"code": "WIIM",
+"name": "Wismilak Inti Makmur",
+"sector": "Konsumen primer"
+},
+{
+"code": "ADES",
+"name": "Akasha Wira International",
+"sector": "Konsumen primer"
+},
+{
+"code": "HOKI",
+"name": "Buyung Poetra Sembada",
+"sector": "Konsumen primer"
+},
+{
+"code": "MIDI",
+"name": "Midi Utama Indonesia",
+"sector": "Konsumen primer"
+},
+{
+"code": "KEJU",
+"name": "Mulia Boga Raya",
+"sector": "Konsumen primer"
+},
+{
+"code": "STTP",
+"name": "Siantar Top",
+"sector": "Konsumen primer"
+},
+{
+"code": "AISA",
+"name": "FKS Food Sejahtera",
+"sector": "Konsumen primer"
+},
+{
+"code": "BUDI",
+"name": "Budi Starch & Sweetener",
+"sector": "Konsumen primer"
+},
+{
+"code": "FAPA",
+"name": "FAP Agri",
+"sector": "Konsumen primer"
+},
+{
+"code": "LPPF",
+"name": "Matahari Department Store",
+"sector": "Konsumen non-primer"
+},
+{
+"code": "RALS",
+"name": "Ramayana Lestari Sentosa",
+"sector": "Konsumen non-primer"
+},
+{
+"code": "MAPA",
+"name": "MAP Aktif Adiperkasa",
+"sector": "Konsumen non-primer"
+},
+{
+"code": "AUTO",
+"name": "Astra Otoparts",
+"sector": "Konsumen non-primer"
+},
+{
+"code": "SMSM",
+"name": "Selamat Sempurna",
+"sector": "Konsumen non-primer"
+},
+{
+"code": "IMAS",
+"name": "Indomobil Sukses Internasional",
+"sector": "Konsumen non-primer"
+},
+{
+"code": "MNCN",
+"name": "Media Nusantara Citra",
+"sector": "Konsumen non-primer"
+},
+{
+"code": "SCMA",
+"name": "Surya Citra Media",
+"sector": "Konsumen non-primer"
+},
+{
+"code": "FILM",
+"name": "MD Entertainment",
+"sector": "Konsumen non-primer"
+},
+{
+"code": "BMTR",
+"name": "Global Mediacom",
+"sector": "Konsumen non-primer"
+},
+{
+"code": "MSIN",
+"name": "MNC Digital Entertainment",
+"sector": "Konsumen non-primer"
+},
+{
+"code": "PZZA",
+"name": "Sarimelati Kencana",
+"sector": "Konsumen non-primer"
+},
+{
+"code": "FAST",
+"name": "Fast Food Indonesia",
+"sector": "Konsumen non-primer"
+},
+{
+"code": "MAPB",
+"name": "MAP Boga Adiperkasa",
+"sector": "Konsumen non-primer"
+},
+{
+"code": "HRTA",
+"name": "Hartadinata Abadi",
+"sector": "Konsumen non-primer"
+},
+{
+"code": "WOOD",
+"name": "Integra Indocabinet",
+"sector": "Konsumen non-primer"
+},
+{
+"code": "DRMA",
+"name": "Dharma Polimetal",
+"sector": "Konsumen non-primer"
+},
+{
+"code": "GJTL",
+"name": "Gajah Tunggal",
+"sector": "Konsumen non-primer"
+},
+{
+"code": "BOLT",
+"name": "Garuda Metalindo",
+"sector": "Konsumen non-primer"
+},
+{
+"code": "PANR",
+"name": "Panorama Sentrawisata",
+"sector": "Konsumen non-primer"
+},
+{
+"code": "CSAP",
+"name": "Catur Sentosa Adiprana",
+"sector": "Konsumen non-primer"
+},
+{
+"code": "MPMX",
+"name": "Mitra Pinasthika Mustika",
+"sector": "Konsumen non-primer"
+},
+{
+"code": "HEAL",
+"name": "Medikaloka Hermina",
+"sector": "Kesehatan"
+},
+{
+"code": "SILO",
+"name": "Siloam International Hospitals",
+"sector": "Kesehatan"
+},
+{
+"code": "PRDA",
+"name": "Prodia Widyahusada",
+"sector": "Kesehatan"
+},
+{
+"code": "KAEF",
+"name": "Kimia Farma",
+"sector": "Kesehatan"
+},
+{
+"code": "INAF",
+"name": "Indofarma",
+"sector": "Kesehatan"
+},
+{
+"code": "TSPC",
+"name": "Tempo Scan Pacific",
+"sector": "Kesehatan"
+},
+{
+"code": "PYFA",
+"name": "Pyridam Farma",
+"sector": "Kesehatan"
+},
+{
+"code": "DVLA",
+"name": "Darya-Varia Laboratoria",
+"sector": "Kesehatan"
+},
+{
+"code": "MERK",
+"name": "Merck Indonesia",
+"sector": "Kesehatan"
+},
+{
+"code": "SAME",
+"name": "Sarana Meditama Metropolitan",
+"sector": "Kesehatan"
+},
+{
+"code": "BMHS",
+"name": "Bundamedik",
+"sector": "Kesehatan"
+},
+{
+"code": "SOHO",
+"name": "Soho Global Health",
+"sector": "Kesehatan"
+},
+{
+"code": "IRRA",
+"name": "Itama Ranoraya",
+"sector": "Kesehatan"
+},
+{
+"code": "ARNA",
+"name": "Arwana Citramulia",
+"sector": "Perindustrian"
+},
+{
+"code": "KBLI",
+"name": "KMI Wire and Cable",
+"sector": "Perindustrian"
+},
+{
+"code": "SCCO",
+"name": "Supreme Cable Manufacturing",
+"sector": "Perindustrian"
+},
+{
+"code": "VOKS",
+"name": "Voksel Electric",
+"sector": "Perindustrian"
+},
+{
+"code": "TOTO",
+"name": "Surya Toto Indonesia",
+"sector": "Perindustrian"
+},
+{
+"code": "MARK",
+"name": "Mark Dynamics Indonesia",
+"sector": "Perindustrian"
+},
+{
+"code": "ASGR",
+"name": "Astra Graphia",
+"sector": "Perindustrian"
+},
+{
+"code": "JECC",
+"name": "Jembo Cable Company",
+"sector": "Perindustrian"
+},
+{
+"code": "AMFG",
+"name": "Asahimas Flat Glass",
+"sector": "Perindustrian"
+},
+{
+"code": "BIRD",
+"name": "Blue Bird",
+"sector": "Transportasi"
+},
+{
+"code": "ASSA",
+"name": "Adi Sarana Armada",
+"sector": "Transportasi"
+},
+{
+"code": "SMDR",
+"name": "Samudera Indonesia",
+"sector": "Transportasi"
+},
+{
+"code": "TMAS",
+"name": "Temas",
+"sector": "Transportasi"
+},
+{
+"code": "GIAA",
+"name": "Garuda Indonesia",
+"sector": "Transportasi"
+},
+{
+"code": "IPCC",
+"name": "Indonesia Kendaraan Terminal",
+"sector": "Transportasi"
+},
+{
+"code": "NELY",
+"name": "Pelayaran Nelly Dwi Putri",
+"sector": "Transportasi"
+},
+{
+"code": "MBSS",
+"name": "Mitrabahtera Segara Sejati",
+"sector": "Transportasi"
+},
+{
+"code": "TPMA",
+"name": "Trans Power Marine",
+"sector": "Transportasi"
+},
+{
+"code": "PSSI",
+"name": "IMC Pelita Logistik",
+"sector": "Transportasi"
+},
+{
+"code": "BULL",
+"name": "Buana Lintas Lautan",
+"sector": "Transportasi"
+},
+{
+"code": "CMPP",
+"name": "AirAsia Indonesia",
+"sector": "Transportasi"
+},
+{
+"code": "ELPI",
+"name": "Pelayaran Nasional Ekalya Purnamasari",
+"sector": "Transportasi"
+},
+{
+"code": "IPCM",
+"name": "Jasa Armada Indonesia",
+"sector": "Transportasi"
+},
+{
+"code": "WINS",
+"name": "Wintermar Offshore Marine",
+"sector": "Transportasi"
+},
+{
+"code": "SOCI",
+"name": "Soechi Lines",
+"sector": "Transportasi"
+},
+{
+"code": "WIKA",
+"name": "Wijaya Karya",
+"sector": "Infrastruktur"
+},
+{
+"code": "PTPP",
+"name": "PP (Persero)",
+"sector": "Infrastruktur"
+},
+{
+"code": "ADHI",
+"name": "Adhi Karya",
+"sector": "Infrastruktur"
+},
+{
+"code": "TOTL",
+"name": "Total Bangun Persada",
+"sector": "Infrastruktur"
+},
+{
+"code": "NRCA",
+"name": "Nusa Raya Cipta",
+"sector": "Infrastruktur"
+},
+{
+"code": "ACST",
+"name": "Acset Indonusa",
+"sector": "Infrastruktur"
+},
+{
+"code": "WEGE",
+"name": "Wijaya Karya Bangunan Gedung",
+"sector": "Infrastruktur"
+},
+{
+"code": "PPRE",
+"name": "PP Presisi",
+"sector": "Infrastruktur"
+},
+{
+"code": "CMNP",
+"name": "Citra Marga Nusaphala Persada",
+"sector": "Infrastruktur"
+},
+{
+"code": "POWR",
+"name": "Cikarang Listrindo",
+"sector": "Infrastruktur"
+},
+{
+"code": "KEEN",
+"name": "Kencana Energi Lestari",
+"sector": "Infrastruktur"
+},
+{
+"code": "LINK",
+"name": "Link Net",
+"sector": "Infrastruktur"
+},
+{
+"code": "TBIG",
+"name": "Tower Bersama Infrastructure",
+"sector": "Infrastruktur"
+},
+{
+"code": "BREN",
+"name": "Barito Renewables Energy",
+"sector": "Infrastruktur"
+},
+{
+"code": "ARKO",
+"name": "Arkora Hydro",
+"sector": "Infrastruktur"
+},
+{
+"code": "IBST",
+"name": "Inti Bangun Sejahtera",
+"sector": "Infrastruktur"
+},
+{
+"code": "MTDL",
+"name": "Metrodata Electronics",
+"sector": "Teknologi"
+},
+{
+"code": "MLPT",
+"name": "Multipolar Technology",
+"sector": "Teknologi"
+},
+{
+"code": "DMMX",
+"name": "Digital Mediatama Maxima",
+"sector": "Teknologi"
+},
+{
+"code": "WIFI",
+"name": "Solusi Sinergi Digital",
+"sector": "Teknologi"
+},
+{
+"code": "DCII",
+"name": "DCI Indonesia",
+"sector": "Teknologi"
+},
+{
+"code": "BELI",
+"name": "Global Digital Niaga",
+"sector": "Teknologi"
+},
+{
+"code": "MCAS",
+"name": "M Cash Integrasi",
+"sector": "Teknologi"
+},
+{
+"code": "ATIC",
+"name": "Anabatic Technologies",
+"sector": "Teknologi"
+},
+{
+"code": "EDGE",
+"name": "Indointernet",
+"sector": "Teknologi"
+},
+{
+"code": "NFCX",
+"name": "NFC Indonesia",
+"sector": "Teknologi"
+},
+{
+"code": "MSTI",
+"name": "Mastersystem Infotama",
+"sector": "Teknologi"
+},
+{
+"code": "TFAS",
+"name": "Telefast Indonesia",
+"sector": "Teknologi"
+},
+{
+"code": "LPKR",
+"name": "Lippo Karawaci",
+"sector": "Properti"
+},
+{
+"code": "LPCK",
+"name": "Lippo Cikarang",
+"sector": "Properti"
+},
+{
+"code": "ASRI",
+"name": "Alam Sutera Realty",
+"sector": "Properti"
+},
+{
+"code": "APLN",
+"name": "Agung Podomoro Land",
+"sector": "Properti"
+},
+{
+"code": "DILD",
+"name": "Intiland Development",
+"sector": "Properti"
+},
+{
+"code": "DMAS",
+"name": "Puradelta Lestari",
+"sector": "Properti"
+},
+{
+"code": "KIJA",
+"name": "Kawasan Industri Jababeka",
+"sector": "Properti"
+},
+{
+"code": "BEST",
+"name": "Bekasi Fajar Industrial Estate",
+"sector": "Properti"
+},
+{
+"code": "MKPI",
+"name": "Metropolitan Kentjana",
+"sector": "Properti"
+},
+{
+"code": "JRPT",
+"name": "Jaya Real Property",
+"sector": "Properti"
+},
+{
+"code": "PLIN",
+"name": "Plaza Indonesia Realty",
+"sector": "Properti"
+},
+{
+"code": "MTLA",
+"name": "Metropolitan Land",
+"sector": "Properti"
+},
+{
+"code": "GPRA",
+"name": "Perdana Gapuraprima",
+"sector": "Properti"
+},
+{
+"code": "PANI",
+"name": "Pantai Indah Kapuk Dua",
+"sector": "Properti"
+},
+{
+"code": "NIRO",
+"name": "City Retail Developments",
+"sector": "Properti"
+},
+{
+"code": "KPIG",
+"name": "MNC Land",
+"sector": "Properti"
+},
+{
+"code": "SSIA",
+"name": "Surya Semesta Internusa",
+"sector": "Properti"
+},
+{
+"code": "BKSL",
+"name": "Sentul City",
+"sector": "Properti"
+},
+{
+"code": "CBDK",
+"name": "Bangun Kosambi Sukses",
+"sector": "Properti"
+},
+{
+"code": "MMLP",
+"name": "Mega Manunggal Property",
+"sector": "Properti"
+},
+{
+"code": "PPRO",
+"name": "PP Properti",
+"sector": "Properti"
+},
+{
+"code": "DUTI",
+"name": "Duta Pertiwi",
+"sector": "Properti"
+}
+]

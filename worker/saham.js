@@ -64,6 +64,8 @@ h1{font-size:clamp(1.5rem,3.6vw,2.1rem);line-height:1.2;margin:4px 0 6px}h2{font
 .tags a small{color:var(--mut)}
 .note{font-size:13px;color:var(--mut);border-top:1px solid var(--line);margin-top:34px;padding:16px 0 40px}
 .spark{width:100%;height:120px;display:block}
+.faq{margin:0 0 8px;padding:12px 16px}.faq summary{cursor:pointer}.faq p{margin:8px 0 0;color:var(--ink)}
+.pn{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:28px 0 0;font-size:14px}.pn a{text-decoration:none}
 /* bilah keluarga GetComput (sama di getcomput.com, wise., stock.) */
 .gcfam{background:#0E1626;color:#B8C2D3;font:600 12px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;position:relative;z-index:60}
 .gcfam-in{max-width:1200px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;justify-content:center;gap:6px;overflow-x:auto;white-space:nowrap;scrollbar-width:none}
@@ -112,7 +114,9 @@ export async function stockIndex(env, url, h) {
   for (const s of list) ((groups[s.market] ||= {})[s.sector] ||= []).push(s);
   const sec = (m, label) => groups[m] ? `<h2>${label}</h2>` + Object.entries(groups[m]).map(([k, v]) =>
     `<h3 class="muted" style="margin:16px 0 8px;font-size:14px">${esc(k)}</h3><div class="tags">${v.map((s) => `<a href="/saham/${s.code}">${s.code} <small>${esc(s.name)}</small></a>`).join('')}</div>`).join('') : '';
+  const nId = list.filter((s) => s.market === 'id').length, nUs = list.filter((s) => s.market === 'us').length;
   const body = `<p class="crumb"><a href="/">GetStock</a> › Daftar saham</p><h1>Daftar saham: harga, grafik, dan fundamental</h1>
+<p class="muted">${nId} saham Indonesia dan ${nUs} saham AS. Saham BEI lain tetap bisa dibuka langsung di alamat <b>stock.getcomput.com/KODE</b>, misalnya <a href="/saham/BBCA">/BBCA</a>.</p>
 <p class="sub">Pilih saham untuk melihat harga terbaru, kinerja, indikator teknikal (MA, RSI), rasio fundamental (PER, PBV, ROE, dividen), dan profil perusahaan.</p>
 ${sec('id', 'Saham Indonesia (BEI/IDX)')}${sec('us', 'Saham Amerika Serikat')}`;
   return html(shell({ h, title: 'Daftar Saham Indonesia & AS: Harga dan Fundamental | GetStock', desc: 'Daftar saham BEI dan AS di GetStock: harga terbaru, grafik, indikator teknikal, PER, PBV, ROE, dividen, dan profil perusahaan.', path: '/saham/', body,
@@ -124,7 +128,7 @@ export async function stockPage(request, env, url, ctx, h, rawCode) {
   if (code !== rawCode) return Response.redirect(`https://${h.stock}/saham/${code}`, 301);
   if (!/^[A-Z0-9]{1,6}$/.test(code)) return notFound(h);
   const cache = typeof caches !== 'undefined' ? caches.default : null;
-  const key = new Request(`https://getstock.cache/page/v1/${code}`);
+  const key = new Request(`https://getstock.cache/page/v2/${code}`);
   if (cache) { const hit = await cache.match(key); if (hit) return new Response(hit.body, hit); }
 
   const list = await symbolList(env, url);
@@ -148,6 +152,21 @@ export async function stockPage(request, env, url, ctx, h, rawCode) {
   const kv = (k, v) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`;
   const peers = list.filter((s) => meta && s.market === meta.market && s.sector === meta.sector && s.code !== code).slice(0, 10);
   const r1y = ret(closes, closes.length - 1);
+  const idxQuote = /jakarta|jkt/i.test(d.exchange || '') || ysym.endsWith('.JK');
+  const same = list.filter((s) => s.market === (meta ? meta.market : 'id')).sort((a, b) => a.code.localeCompare(b.code));
+  const at = same.findIndex((s) => s.code === code);
+  const prevS = at > 0 ? same[at - 1] : null, nextS = at >= 0 && at < same.length - 1 ? same[at + 1] : null;
+  const popular = list.filter((s) => s.pop && s.market === (meta ? meta.market : 'id') && s.code !== code && !peers.includes(s)).slice(0, 12);
+  const divs = (d.dividends || []).filter((x) => x.date >= Date.now() / 1000 - 366 * 86400);
+  const divSum = divs.reduce((a, x) => a + x.amount, 0);
+  const dt = (t) => new Date(t * 1000).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' });
+  const trend = ma50 == null || ma200 == null ? null : last > ma50 && ma50 > ma200 ? 'naik (harga di atas MA50 dan MA200)' : last < ma50 && ma50 < ma200 ? 'turun (harga di bawah MA50 dan MA200)' : 'mendatar / belum jelas';
+  const faq = [
+    [`Berapa harga saham ${code} hari ini?`, `Harga terakhir saham ${code} (${name}) adalah ${money(last, cur)}, ${chg == null ? '' : (chg >= 0 ? 'naik ' : 'turun ') + pct(Math.abs(chg), 100).replace('+', '') + ' dari penutupan sebelumnya'}${asOf ? ` (data per ${asOf}${isId ? ' WIB' : ' ET'})` : ''}.`],
+    [`Bagaimana kinerja saham ${code} setahun terakhir?`, `Dalam 1 tahun terakhir saham ${code} ${r1y == null ? 'belum punya cukup data' : (r1y >= 0 ? 'naik ' : 'turun ') + pct(Math.abs(r1y), 100).replace('+', '')}. Rentang 52 minggu: ${d.low52 != null ? money(d.low52, cur) + ' – ' + money(d.high52, cur) : '–'}.${trend ? ' Tren teknikal saat ini ' + trend + '.' : ''}`],
+    [`Apakah saham ${code} membagikan dividen?`, divs.length ? `Ya. Dalam 12 bulan terakhir ${code} membagikan dividen tunai ${divs.length} kali dengan total ${money(divSum, cur)} per saham${last ? ` (yield sekitar ${num((divSum / last) * 100)}%)` : ''}.` : `Tidak ada pembagian dividen tunai ${code} yang tercatat dalam 12 bulan terakhir di data kami.`],
+  ];
+  if (f && (f.pe != null || f.pbv != null)) faq.push([`Berapa PER dan PBV saham ${code}?`, `PER (price to earnings) ${code} sekitar ${num(f.pe)}× dan PBV (price to book) sekitar ${num(f.pbv)}×${f.roe != null ? `, dengan ROE ${pct(f.roe, 100).replace('+', '')}` : ''}. Bandingkan dengan saham lain di sektor yang sama sebelum menilai mahal atau murah.`]);
 
   const body = `<p class="crumb"><a href="/">GetStock</a> › <a href="/saham/">Daftar saham</a> › ${code}</p>
 <h1>Saham ${code}: ${esc(name)}</h1>
@@ -167,11 +186,22 @@ ${kv('ROE', pct(f.roe, 100))}${kv('ROA', pct(f.roa, 100))}${kv('DER', f.der != n
 ${kv('Dividend yield', pct(f.dividendYield, 100))}${kv('Payout ratio', pct(f.payoutRatio, 100))}${kv('Beta', num(f.beta))}${kv('Pendapatan', big(f.revenue, cur))}</div>` : ''}
 ${f && f.summary ? `<h2>Profil perusahaan</h2><div class="card"><p style="margin:0">${esc(f.summary.length > 1200 ? f.summary.slice(0, 1200).replace(/\s+\S*$/, '') + '…' : f.summary)}</p>
 <p class="muted" style="margin:8px 0 0">Sumber: Yahoo Finance (bahasa Inggris).${f.website ? ` Situs resmi: <a href="${esc(f.website)}" rel="nofollow noopener" target="_blank">${esc(f.website.replace(/^https?:\/\//, ''))}</a>` : ''}</p></div>` : ''}
-${peers.length ? `<h2>Saham lain di sektor ${esc(meta.sector)}</h2><div class="tags">${peers.map((s) => `<a href="/saham/${s.code}">${s.code} <small>${esc(s.name)}</small></a>`).join('')}</div>` : ''}`;
+${divs.length ? `<h2>Dividen 12 bulan terakhir</h2><div class="grid">${divs.slice().reverse().map((x) => kv('Ex-dividen ' + dt(x.date), money(x.amount, cur) + ' per saham')).join('')}${kv('Total 12 bulan', money(divSum, cur) + (last ? ` · yield ${num((divSum / last) * 100)}%` : ''))}</div>` : ''}
+<h2>Pertanyaan umum tentang saham ${code}</h2>${faq.map(([q, a]) => `<details class="card faq" open><summary><b>${esc(q)}</b></summary><p>${esc(a)}</p></details>`).join('')}
+<h2>Analisis lanjutan ${code} di GetStock</h2><div class="tags"><a href="/#${encodeURIComponent(ysym)}">Grafik &amp; indikator</a><a href="/#prediksi">Prediksi harga</a><a href="/#backtest">Backtest strategi</a><a href="/#kalender">Kalender dividen</a><a href="/#screener">Screener saham</a></div>
+${peers.length ? `<h2>Saham lain di sektor ${esc(meta.sector)}</h2><div class="tags">${peers.map((s) => `<a href="/saham/${s.code}">${s.code} <small>${esc(s.name)}</small></a>`).join('')}</div>` : ''}
+${popular.length ? `<h2>Saham populer</h2><div class="tags">${popular.map((s) => `<a href="/saham/${s.code}">${s.code} <small>${esc(s.name)}</small></a>`).join('')}</div>` : ''}
+<nav class="pn">${prevS ? `<a href="/saham/${prevS.code}">← ${prevS.code} ${esc(prevS.name)}</a>` : '<span></span>'}<a href="/saham/">Semua saham</a>${nextS ? `<a href="/saham/${nextS.code}">${nextS.code} ${esc(nextS.name)} →</a>` : '<span></span>'}</nav>`;
 
   const title = `Saham ${code} (${name}): Harga Hari Ini, Grafik & Fundamental | GetStock`;
   const desc = `Harga saham ${code} ${name} ${money(last, cur)} (${pct(chg, 100)}). Lihat kinerja 1 tahun, MA, RSI${f ? ', PER, PBV, ROE, dividen' : ''}, dan profil perusahaan di GetStock.`;
-  const res = html(shell({ h, title, desc, path: `/saham/${code}`, body, noindex: !meta, jsonld: [{
+  const res = html(shell({ h, title, desc, path: `/saham/${code}`, body, noindex: !meta && !idxQuote, jsonld: [{
+    '@context': 'https://schema.org', '@type': 'Corporation', name, tickerSymbol: `${isId ? 'IDX' : (d.exchange || 'NASDAQ').toUpperCase().replace(/GS$|GM$|CM$/, '')}:${code}`,
+    ...(f && f.website ? { url: f.website } : {}), ...(f && f.summary ? { description: f.summary.slice(0, 300) } : {}),
+    ...(f && f.employees ? { numberOfEmployees: { '@type': 'QuantitativeValue', value: f.employees } } : {}),
+  }, {
+    '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })),
+  }, {
     '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'GetStock', item: `https://${h.stock}/` },
       { '@type': 'ListItem', position: 2, name: 'Daftar saham', item: `https://${h.stock}/saham/` },
