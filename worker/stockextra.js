@@ -61,9 +61,12 @@ const decode = s => String(s || '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
 export function parseRss(xml) {
   return [...String(xml).matchAll(/<item>([\s\S]*?)<\/item>/g)].map(m => {
     const g = tag => { const r = m[1].match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`)); return r ? decode(r[1]) : ''; };
-    let title = g('title'); const source = g('source');
+    let title = g('title'); const source = g('source') || g('News:Source');
     if (source && title.endsWith(' - ' + source)) title = title.slice(0, -(source.length + 3));
-    return { title, link: g('link'), time: Math.floor((Date.parse(g('pubDate')) || 0) / 1000), publisher: source };
+    let link = g('link');
+    // Bing News membungkus tautan dengan bing.com/news/apiclick.aspx?...&url=<tautan asli>
+    try { const u = new URL(link); if (/(^|\.)bing\.com$/.test(u.hostname) && u.searchParams.get('url')) link = u.searchParams.get('url'); } catch { /* biarkan */ }
+    return { title, link, time: Math.floor((Date.parse(g('pubDate')) || 0) / 1000), publisher: source };
   }).filter(x => x.title && /^https?:\/\//.test(x.link));
 }
 export async function news(symbol, name, ctx) {
@@ -71,22 +74,29 @@ export async function news(symbol, name, ctx) {
   if (!SYM.test(symbol)) throw err('Simbol tidak valid', 400);
   name = String(name || '').replace(/[^\p{L}\p{N} .&-]/gu, '').replace(/\b(PT|Tbk|Inc|Corp|Corporation|Ltd)\b\.?/gi, '').trim().slice(0, 60);
   // hasil kosong (Google/Yahoo sedang menolak) hanya disimpan 2 menit supaya cepat dicoba lagi
-  return cached(`https://getstock.cache/news2/${encodeURIComponent(symbol)}`, d => (d.items.length ? 900 : 120), ctx, async () => {
+  return cached(`https://getstock.cache/news3/${encodeURIComponent(symbol)}`, d => (d.items.length ? 900 : 120), ctx, async () => {
     const id = symbol.endsWith('.JK'), code = symbol.replace(/\.JK$/, '').replace(/^\^/, '');
-    const word = id ? 'saham' : 'stock', src = { google: 0, yahoo: 0, googleStatus: null };
-    const gFetch = async q => {
-      const gUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(q + ' when:30d')}&hl=${id ? 'id&gl=ID&ceid=ID:id' : 'en-US&gl=US&ceid=US:en'}`;
+    const word = id ? 'saham' : 'stock', src = { google: 0, bing: 0, yahoo: 0, googleStatus: null, bingStatus: null };
+    const rss = async (kind, url) => {
       try {
-        const r = await fetch(gUrl, { headers: { 'user-agent': UA, accept: 'application/rss+xml, text/xml' } });
-        src.googleStatus = r.status;
-        return r.ok ? parseRss(await r.text()) : [];
-      } catch (e) { src.googleStatus = 'error'; return []; }
+        const r = await fetch(url, { headers: { 'user-agent': UA, accept: 'application/rss+xml, text/xml' } });
+        src[kind + 'Status'] = r.status;
+        return r.ok ? parseRss(await r.text()) : null; // null = sumber menolak (mis. 503), [] = memang kosong
+      } catch { src[kind + 'Status'] = 'error'; return null; }
     };
+    const google = q => rss('google', `https://news.google.com/rss/search?q=${encodeURIComponent(q + ' when:30d')}&hl=${id ? 'id&gl=ID&ceid=ID:id' : 'en-US&gl=US&ceid=US:en'}`);
+    const bing = q => rss('bing', `https://www.bing.com/news/search?q=${encodeURIComponent(q)}&format=rss&${id ? 'setlang=id&cc=ID' : 'setlang=en-US&cc=US'}`);
     const googleNews = async () => {
-      let g = await gFetch(`${code} ${word}${name ? ' OR "' + name + '"' : ''}`);
-      // kueri gabungan kadang kosong: coba lagi dengan kueri paling sederhana
-      if (!g.length) g = await gFetch(name ? `"${name}"` : `"${code}"`);
-      if (!g.length && name) g = await gFetch(`${code} ${word}`);
+      let g = await google(`${code} ${word}${name ? ' OR "' + name + '"' : ''}`);
+      // kueri gabungan kadang kosong: coba sekali lagi dengan nama perusahaan (tidak diulang bila Google menolak)
+      if (g && !g.length && name) g = await google(`"${name}"`);
+      // Google sering menolak IP Cloudflare (503): pakai Bing News sebagai cadangan
+      if (!g || !g.length) {
+        const cutoff = Date.now() / 1000 - 30 * 86400;
+        const b = ((await bing(`${code} ${word}`)) || []).filter(x => x.time >= cutoff);
+        src.bing = b.length;
+        return b;
+      }
       src.google = g.length;
       return g;
     };
