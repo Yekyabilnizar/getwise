@@ -41,6 +41,13 @@ G.ledger = {
     save(tx, pf);
     return { ok: true };
   },
+  // simpan banyak transaksi sekaligus (impor CSV, impor-ui.js). tx = riwayat lengkap baru. Ditolak bila ada jual melebihi kepemilikan.
+  replace(tx) {
+    const c = L.check([], tx);
+    if (!c.ok) return { ok: false, msg: why(c) };
+    save(tx, getPf());
+    return { ok: true };
+  },
   // hapus semua transaksi satu kode (tombol × di tabel Kepemilikan). false = dibatalkan pengguna.
   removeSym(s) {
     const tx = getTx(), n = tx.filter(t => t.s === s).length;
