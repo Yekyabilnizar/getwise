@@ -1,0 +1,21 @@
+/* GetStock – deteksi pola & sinyal multi-timeframe (pola-ui.js) */
+.chart-top .pola-seg{gap:2px}
+.chart-top .ind + .pola-seg{margin-left:-8px}
+.mtf-all{margin-bottom:8px}
+.mtf-sum{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;font-size:14px}
+.mtf-sum .t,.mtf .t{font-size:12px;font-weight:600;padding:1px 8px;border-radius:999px;white-space:nowrap}
+.mtf-all .gauge{margin:6px 0 4px}
+.mtf-all p{margin:8px 0 0}
+.tbl.mtf th{cursor:default}
+.tbl.mtf td{padding:7px 10px}
+.mtf-c{font-variant-numeric:tabular-nums;color:var(--mut)}.mtf-c b{font-weight:600;color:var(--ink)}.mtf-c b.up{color:var(--upT)}.mtf-c b.dn{color:var(--dnT)}
+.mtf-v{color:var(--mut);font-size:12px;margin-right:4px}
+.mtf-det{margin:10px 0 4px}
+.mtf-det summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--acc);padding:4px 0}
+.pola-list{list-style:none;margin:0;padding:0}
+.pola-list li{padding:9px 6px;border-top:1px solid var(--line);display:grid;gap:2px}
+.pola-list li[data-i]{cursor:pointer;border-radius:6px}
+.pola-list li[data-i]:hover,.pola-list li[data-i]:focus-visible{background:rgba(232,169,12,.06);outline:none}
+.pola-list .pl-h{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pola-list .t{font-size:12px;font-weight:600;padding:1px 8px;border-radius:999px;white-space:nowrap}
+@media (max-width:860px){.chart-top .ind + .pola-seg{margin-left:0}}
