@@ -397,7 +397,7 @@ function checkAlerts() {
       const msg = `${short(a.s)} ${a.dir === 'above' ? 'naik ke' : 'turun ke'} ${fmtNum(q.price, q.currency)} (target ${fmtNum(a.px, q.currency)})`;
       toast('🔔 Alert: ' + msg);
       if (G.onAlertHit) G.onAlertHit(a, q.price); // akun.js: kirim juga ke Telegram/email
-      try { if ('Notification' in window && Notification.permission === 'granted') new Notification('GetStock alert', { body: msg, icon: '/static/img/logo.svg' }); } catch {}
+      try { if (G.notify) G.notify(`🔔 Alert ${short(a.s)}`, msg, `alert-${a.id}-${a.armed || a.id}`); else if ('Notification' in window && Notification.permission === 'granted') new Notification('GetStock alert', { body: msg, icon: '/static/img/brand/getstock-192.png' }); } catch {}
     }
   });
   if (changed) { store.set('alerts', alerts); renderAlerts(); }

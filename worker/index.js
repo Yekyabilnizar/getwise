@@ -108,6 +108,16 @@ async function api(request, env, ctx, url) {
   return null;
 }
 
+// berkas PWA dari dist/getstock/, tanpa cache panjang supaya pembaruan service worker cepat sampai
+async function pwaFile(request, env, url, name) {
+  const r = await env.ASSETS.fetch(new Request(new URL('/getstock/' + name, url), request));
+  if (!r.ok) return r;
+  const h = new Headers(r.headers);
+  h.set('cache-control', 'no-cache');
+  h.set('content-type', 'text/javascript; charset=utf-8');
+  return new Response(r.body, { status: r.status, headers: h });
+}
+
 // stock.getcomput.com: GetStock di root; aset /getstock/* dan /static/* disajikan langsung, halaman lain dialihkan ke GetWise
 async function serveStock(request, env, url, h, ctx) {
   const p = url.pathname;
@@ -124,6 +134,8 @@ async function serveStock(request, env, url, h, ctx) {
     if (p !== '/') return moved(`https://${h.stock}/${url.search}`);
     return env.ASSETS.fetch(new Request(new URL('/getstock/' + url.search, url), request));
   }
+  // aplikasi HP (PWA): service worker harus di akar situs supaya mencakup seluruh stock.getcomput.com
+  if (p === '/sw.js') return pwaFile(request, env, url, 'sw.js');
   if (p.startsWith('/getstock/') || p.startsWith('/static/') || p === '/favicon.ico') return env.ASSETS.fetch(request);
   if (p === '/robots.txt') return new Response(`User-agent: *\nAllow: /\n\nSitemap: https://${h.stock}/sitemap.xml\n`, { headers: { 'content-type': 'text/plain; charset=utf-8' } });
   if (p === '/sitemap.xml') return stockSitemap(env, url, h, belajarUrls());

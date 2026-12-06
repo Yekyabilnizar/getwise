@@ -112,6 +112,11 @@ async function signedIn(j, msg) {
   await pull(true);
   say(msg || (j.token ? '✅ Berhasil masuk. Data kamu sekarang tersinkron ke cloud.' : '✅ Akun diperbarui.'));
 }
+// sebelum keluar: lepas notifikasi HP perangkat ini dari akun (aplikasi.js), lalu hapus sesi di server
+async function logoutCall() {
+  try { if (G.beforeLogout) await G.beforeLogout(); } catch {}
+  try { await call('/logout', { method: 'POST' }); } catch {}
+}
 function signedOut() {
   token = null; user = null; raw.set(TKEY, null); raw.set(TS, null); syncedAt = null; render();
 }
@@ -260,6 +265,7 @@ function render() {
   }
   dlg.innerHTML = h;
   if (G.akunChanged) G.akunChanged();
+  window.dispatchEvent(new Event('gs:akun')); // aplikasi.js (notifikasi HP) ikut menyesuaikan
   dlg.querySelectorAll('form[data-f] input[name]').forEach(i => {
     const k = i.form.dataset.f + ':' + i.name;
     if (k in keep && i.type !== 'hidden') i.value = keep[k];
@@ -278,7 +284,7 @@ dlg.addEventListener('click', async e => {
   else if (a === 'noreset') { resetCode = null; dlgMsg = null; render(); }
   else if (a === 'cancel') { stopTg(); render(); }
   else if (a === 'sync') { await push(); await pull(); say(syncErr ? 'Sinkronisasi gagal: ' + syncErr : '✅ Data tersinkron.', !!syncErr); }
-  else if (a === 'out') { try { await call('/logout', { method: 'POST' }); } catch {} signedOut(); mode = 'masuk'; say('Kamu sudah keluar. Data di browser ini tetap ada.'); }
+  else if (a === 'out') { await logoutCall(); signedOut(); mode = 'masuk'; say('Kamu sudah keluar. Data di browser ini tetap ada.'); }
   else if (a === 'del') {
     if (!confirm('Hapus akun GetStock beserta semua data cloud-nya? Data di browser ini tetap ada. Tindakan ini tidak bisa dibatalkan.')) return;
     try { await call('/me', { method: 'DELETE' }); signedOut(); say('Akun dan data cloud sudah dihapus.'); } catch (err) { say(err.message, true); }
@@ -333,7 +339,7 @@ G.akun = {
   get syncedAt() { return syncedAt; }, get syncErr() { return syncErr; },
   open: openDlg,
   async saveProfile(b) { const j = await call('/profil', { method: 'PATCH', body: b }); user = j.user; render(); return user; },
-  async logout() { try { await call('/logout', { method: 'POST' }); } catch {} signedOut(); mode = 'masuk'; toast('Kamu sudah keluar. Data di browser ini tetap ada.'); },
+  async logout() { await logoutCall(); signedOut(); mode = 'masuk'; toast('Kamu sudah keluar. Data di browser ini tetap ada.'); },
 };
 
 /* ---------- mulai ---------- */
