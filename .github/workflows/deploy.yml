@@ -22,7 +22,7 @@ jobs:
         with:
           node-version: "22"
       - name: Uji rumus
-        run: node tests/test.js && node tests/getstock-extra.test.mjs && node tests/getstock-pola.test.mjs && node tests/risiko.test.mjs && node tests/valuasi.test.mjs && node tests/gabungan.test.mjs
+        run: node tests/test.js && node tests/getstock-extra.test.mjs && node tests/getstock-pola.test.mjs && node tests/risiko.test.mjs && node tests/valuasi.test.mjs && node --no-warnings tests/ringkasan.test.mjs && node tests/gabungan.test.mjs
       - name: Bangun situs
         run: pip install jinja2 && python src/build.py
         env:

@@ -13,6 +13,7 @@ import { handleGetStock } from './getstock.js';
 import { stockIndex, stockPage, stockSitemap, symbolList } from './saham.js';
 import { belajarIndex, belajarPage, belajarUrls } from './belajar.js';
 import { handleAkun, runAlerts } from './akun.js';
+import { runDigest } from './ringkasan.js';
 import { handleGabungan, refreshGabungan, CRON as CRON_GABUNGAN } from './gabungan.js';
 
 const JENIS = {
@@ -149,10 +150,12 @@ export default {
     if (url.hostname === h.wise && (p === '/getstock' || p === '/getstock/' || p === '/getstock/index.html')) return moved(`https://${h.stock}/${url.search}`);
     return env.ASSETS.fetch(request);
   },
-  // Cron Trigger (wrangler.jsonc): cek alert harga GetStock dan kirim ke Telegram/email
+  // Cron Trigger (wrangler.jsonc): cek alert harga GetStock dan kirim ke Telegram/email,
+  // lalu (pagi hari bursa) siapkan & kirim ringkasan watchlist harian (worker/ringkasan.js)
   async scheduled(event, env, ctx) {
     // screener gabungan punya jadwal sendiri supaya batas subrequest tidak terbagi dengan alert
     if (event.cron === CRON_GABUNGAN) return ctx.waitUntil(refreshGabungan(env, ctx).catch((e) => console.log('cron gabungan error', e && e.stack)));
-    ctx.waitUntil(runAlerts(env).catch((e) => console.log('cron error', e && e.stack)));
+    ctx.waitUntil(runAlerts(env).catch((e) => console.log('cron error', e && e.stack))
+      .then(() => runDigest(env)).catch((e) => console.log('ringkasan error', e && e.stack)));
   },
 };
