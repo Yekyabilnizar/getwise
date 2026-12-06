@@ -12,6 +12,7 @@ import { financials } from './valuasi.js';
  *   GET /api/getstock/profile?symbol=BBCA.JK                  (fundamental & profil perusahaan; di-cache 6 jam)
  *   GET /api/getstock/events?symbols=BBCA.JK,TLKM.JK           (maks. 5: dividen, stock split, jadwal ex-date & laporan keuangan)
  *   GET /api/getstock/financials?symbol=BBCA.JK               (laporan keuangan tahunan + harga bulanan, untuk valuasi; lihat worker/valuasi.js)
+ *   GET /api/getstock/cek?part=harga&symbol=BBCA.JK         (cek kesehatan semua fitur dengan data asli; lihat worker/cek.js)
  *   GET /api/getstock/news?symbol=BBCA.JK&name=Bank%20Central%20Asia  (berita terbaru + nada positif/negatif)
  *
  * Batas Workers gratis: 50 subrequest per permintaan. Tiap simbol memakai maks. 3 (cache match, fetch, cache put),
@@ -89,6 +90,7 @@ export async function chart(symbol, range, interval, ctx, ttl) {
     if ([o, h, l, c].some(v => v == null || Number.isNaN(v))) continue;
     candles.push({ time: ts[i], open: o, high: h, low: l, close: c, volume: q.volume?.[i] || 0 });
   }
+  mergeSamePeriod(candles, interval, m.gmtoffset || 0);
   return {
     symbol: m.symbol || symbol,
     name: m.longName || m.shortName || symbol,
@@ -112,6 +114,27 @@ export async function chart(symbol, range, interval, ctx, ttl) {
     dividends: Object.values(res.events?.dividends || {}).map(d => ({ date: d.date, amount: d.amount })).sort((a, b) => a.date - b.date),
     splits: Object.values(res.events?.splits || {}).map(d => ({ date: d.date, num: d.numerator, den: d.denominator, ratio: d.splitRatio || `${d.numerator}:${d.denominator}` })).sort((a, b) => a.date - b.date),
   };
+}
+
+/* Yahoo menambahkan candle "langsung" (waktu = transaksi terakhir) di belakang candle periode berjalan untuk
+   interval harian/mingguan/bulanan, mis. 1 Des (bulan Desember) lalu 4 Des (harga terakhir). Dua candle di periode
+   yang sama membuat indikator & pola menghitung bulan/minggu yang sama dua kali, jadi keduanya digabung. */
+const DAY = 86400;
+export function periodKey(t, interval, off = 0) {
+  const d = Math.floor((t + off) / DAY);
+  if (interval === '1d') return d;
+  if (interval === '1wk') return Math.floor((d + 3) / 7); // minggu Senin–Minggu (1 Jan 1970 = Kamis)
+  if (interval === '1mo') { const x = new Date((t + off) * 1000); return x.getUTCFullYear() * 12 + x.getUTCMonth(); }
+  return null;
+}
+export function mergeSamePeriod(cs, interval, off = 0) {
+  if (!['1d', '1wk', '1mo'].includes(interval)) return cs;
+  for (let i = cs.length - 1; i > 0; i--) {
+    const a = cs[i - 1], b = cs[i];
+    if (periodKey(a.time, interval, off) !== periodKey(b.time, interval, off)) continue;
+    cs.splice(i - 1, 2, { time: a.time, open: a.open, high: Math.max(a.high, b.high), low: Math.min(a.low, b.low), close: b.close, volume: Math.max(a.volume || 0, b.volume || 0) });
+  }
+  return cs;
 }
 
 export async function quotes(symbols, ctx) {
@@ -191,7 +214,7 @@ const raw = v => (v && typeof v === 'object' ? (v.raw ?? null) : v ?? null);
 export async function profile(symbol, ctx) {
   symbol = checkSymbol(symbol);
   const cache = typeof caches !== 'undefined' ? caches.default : null;
-  const key = new Request(`https://getstock.cache/profile2/${encodeURIComponent(symbol)}`);
+  const key = new Request(`https://getstock.cache/profile3/${encodeURIComponent(symbol)}`);
   if (cache) { const hit = await cache.match(key); if (hit) return hit.json(); }
   const modules = 'summaryDetail,defaultKeyStatistics,financialData,assetProfile,price,calendarEvents';
   let j;
@@ -208,15 +231,27 @@ export async function profile(symbol, ctx) {
   const res = j && j.quoteSummary && j.quoteSummary.result && j.quoteSummary.result[0];
   if (!res) throw err('Data fundamental belum tersedia', 502);
   const ce = res.calendarEvents || {}, sd = res.summaryDetail || {}, ks = res.defaultKeyStatistics || {}, fd = res.financialData || {}, ap = res.assetProfile || {}, pr = res.price || {};
+  // Emiten yang melapor dalam mata uang lain (mis. ADRO.JK melapor dalam USD, harga dalam IDR):
+  // Yahoo mengirim nilai buku & pendapatan dalam mata uang laporan, dan PBV-nya = harga IDR / nilai buku USD.
+  // Konversi ke mata uang harga supaya PBV, nilai buku, dan pendapatan bisa dibandingkan.
+  const cur = pr.currency || sd.currency || '', finCur = fd.financialCurrency || '';
+  let fx = 1;
+  if (cur && finCur && cur !== finCur) {
+    const f = await chart(`${finCur}${cur}=X`, '5d', '1d', ctx, 3600).catch(() => null);
+    fx = f && f.price > 0 ? f.price : null;
+  }
+  const conv = v => (v == null ? null : fx ? v * fx : null);
+  const bookValue = conv(raw(ks.bookValue)), price = raw(pr.regularMarketPrice);
   const data = {
-    symbol, name: pr.longName || pr.shortName || symbol, currency: pr.currency || sd.currency || '',
+    symbol, name: pr.longName || pr.shortName || symbol, currency: cur,
     sector: ap.sector || '', industry: ap.industry || '', website: ap.website || '', employees: ap.fullTimeEmployees ?? null,
     summary: ap.longBusinessSummary || '',
     marketCap: raw(sd.marketCap) ?? raw(pr.marketCap), pe: raw(sd.trailingPE), forwardPe: raw(sd.forwardPE),
-    pbv: raw(ks.priceToBook), eps: raw(ks.trailingEps), bookValue: raw(ks.bookValue), shares: raw(ks.sharesOutstanding),
+    pbv: fx === 1 ? raw(ks.priceToBook) : (bookValue > 0 && price > 0 ? price / bookValue : null),
+    eps: raw(ks.trailingEps), bookValue, financialCurrency: finCur || cur, fx, shares: raw(ks.sharesOutstanding),
     dividendYield: raw(sd.dividendYield) ?? raw(sd.trailingAnnualDividendYield), payoutRatio: raw(sd.payoutRatio), beta: raw(sd.beta),
     roe: raw(fd.returnOnEquity), roa: raw(fd.returnOnAssets), der: raw(fd.debtToEquity), npm: raw(fd.profitMargins),
-    revenue: raw(fd.totalRevenue), revenueGrowth: raw(fd.revenueGrowth), earningsGrowth: raw(fd.earningsGrowth),
+    revenue: conv(raw(fd.totalRevenue)), revenueGrowth: raw(fd.revenueGrowth), earningsGrowth: raw(fd.earningsGrowth),
     avgVolume: raw(sd.averageVolume),
     // jadwal mendatang (detik Unix): tanggal ex-dividen, pembayaran dividen, dan rilis laporan keuangan
     exDividendDate: raw(ce.exDividendDate) ?? raw(sd.exDividendDate), dividendDate: raw(ce.dividendDate),
@@ -263,6 +298,7 @@ export async function handleGetStock(request, url, ctx) {
       case '/api/getstock/fundamentals': return send(await fundamentals((p.get('symbols') || '').split(','), ctx));
       case '/api/getstock/events': return send(await corpEvents((p.get('symbols') || '').split(','), ctx));
       case '/api/getstock/financials': return send(await financials(p.get('symbol'), ctx));
+      case '/api/getstock/cek': return send(await (await import('./cek.js')).cekApi(p, ctx));
       case '/api/getstock/news': return send(await news(p.get('symbol'), p.get('name'), ctx));
       default: return send({ error: 'Tidak ditemukan.' }, 404);
     }
