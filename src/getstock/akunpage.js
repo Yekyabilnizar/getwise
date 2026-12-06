@@ -15,6 +15,7 @@ function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = fals
 const money = (v, cur) => v == null || !isFinite(v) ? '—' : (cur === 'IDR' || !cur ? 'Rp' : cur + ' ') + fmtNum(v, cur || 'IDR');
 const fmtDate = d => d ? new Date(d + 'T00:00:00+07:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
 
+let iv = store.get('akIv', 'H'), daily = { vals: [], costs: [] }; // tampilan grafik: H harian, M mingguan, B bulanan
 let quotes = {}, qAt = 0, chart = null, sVal = null, sCost = null, seq = 0, chartKey = '', ready = false;
 let editing = false, photo = undefined, busy = false; // photo: undefined = tidak diubah, null = dihapus, string = data URL baru
 const saved = () => store.get('pf', []).filter(h => h && h.s);
@@ -32,6 +33,7 @@ function shell() {
     </section>
     <section class="card">
       <div class="ak-h"><h2>Nilai portofolio dari waktu ke waktu</h2><span class="muted small" id="akRange"></span></div>
+      <div class="seg ak-iv" id="akIv" role="group" aria-label="Tampilan grafik"><button type="button" data-iv="H">Harian</button><button type="button" data-iv="M">Mingguan</button><button type="button" data-iv="B">Bulanan</button></div>
       <div class="ak-kpi" id="akKpi"></div>
       <div class="chart ak-chart" id="akChart"></div>
       <p class="muted small" id="akNote">Nilai harian = jumlah lot × 100 × harga penutupan, untuk saham yang sudah dipegang pada tanggal itu. Garis putus-putus = modal (harga beli rata-rata). Belum termasuk dividen, fee, dan pajak.</p>
@@ -132,14 +134,14 @@ async function loadChart(force) {
   chartKey = key;
   const id = ++seq;
   const kpi = $('akKpi'), note = $('akRange');
-  if (!list.length) { kpi.innerHTML = '<p class="muted">Tambahkan kepemilikan untuk melihat grafik.</p>'; ensureChart(); sVal.setData([]); sCost.setData([]); note.textContent = ''; return; }
+  if (!list.length) { kpi.innerHTML = '<p class="muted">Tambahkan kepemilikan untuk melihat grafik.</p>'; ensureChart(); daily = { vals: [], costs: [] }; drawSeries(); note.textContent = ''; return; }
   const today = todayStr();
   const hs = list.map(h => ({ ...h, t0: dayTs(h.d && h.d <= today ? h.d : today) }));
   const start = Math.min(...hs.map(h => h.t0));
   kpi.innerHTML = '<p class="muted">Menghitung nilai harian…</p>';
   const items = await G.bulk([...new Set(hs.map(h => h.s))], rangeFor(start - 7 * 86400));
   if (id !== seq) return;
-  if (!items.length) { kpi.innerHTML = '<p class="muted">Harga historis belum bisa diambil dari server. Coba muat ulang beberapa saat lagi.</p>'; ensureChart(); sVal.setData([]); sCost.setData([]); note.textContent = ''; return; }
+  if (!items.length) { kpi.innerHTML = '<p class="muted">Harga historis belum bisa diambil dari server. Coba muat ulang beberapa saat lagi.</p>'; ensureChart(); daily = { vals: [], costs: [] }; drawSeries(); note.textContent = ''; return; }
   const by = {}; items.forEach(it => { by[it.symbol] = it; });
   // mata uang grafik: rupiah bila ada saham IDR, selain itu mata uang saham pertama
   const curOf = h => by[h.s]?.currency || (h.s.endsWith('.JK') ? 'IDR' : '');
@@ -177,7 +179,7 @@ async function loadChart(force) {
   }
   ensureChart();
   chart.applyOptions({ localization: { locale: 'id-ID', priceFormatter: p => fmtNum(p, cur) } });
-  sVal.setData(vals); sCost.setData(costs); chart.timeScale().fitContent();
+  daily = { vals, costs }; drawSeries();
   if (!vals.length) { kpi.innerHTML = '<p class="muted">Data harga belum tersedia. Coba lagi sebentar.</p>'; return; }
   const v1 = vals.at(-1).value, c1 = costs.at(-1).value;
   let peak = -Infinity, dd = 0; vals.forEach(p => { peak = Math.max(peak, p.value); dd = Math.min(dd, p.value / peak - 1); });
@@ -190,6 +192,28 @@ async function loadChart(force) {
   ].map(([k, v, c]) => `<div><span class="muted small">${k}</span><b class="${c}">${v}</b></div>`).join('')
     + (skip ? `<p class="muted small ak-skip">${skip} saham dalam mata uang lain atau tanpa data tidak masuk grafik.</p>` : '')
     + (list.some(h => !h.d) ? '<p class="muted small ak-skip">⚠️ Ada saham tanpa tanggal mulai, jadi dihitung mulai hari ini. Isi tanggalnya di kolom <b>Mulai</b> pada menu <a href="#portofolio">Portofolio &amp; alert</a> supaya grafik menampilkan riwayatnya.</p>' : '');
+}
+
+/* ---------- tampilan harian / mingguan / bulanan: titik terakhir tiap periode (nilai penutupan periode) ---------- */
+function periodKey(t) {
+  const d = new Date((t + 7 * 3600) * 1000); // WIB
+  if (iv === 'B') return d.getUTCFullYear() * 100 + d.getUTCMonth();
+  const day = (d.getUTCDay() + 6) % 7; // Senin = 0
+  return Math.floor((Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) / 864e5 - day));
+}
+function bucket(arr) {
+  if (iv === 'H') return arr;
+  const out = [];
+  arr.forEach(p => { const k = periodKey(p.time); if (out.length && out.at(-1).k === k) out[out.length - 1] = { k, time: p.time, value: p.value }; else out.push({ k, time: p.time, value: p.value }); });
+  return out.map(({ time, value }) => ({ time, value }));
+}
+function drawSeries() {
+  if (!chart) return;
+  document.querySelectorAll('#akIv [data-iv]').forEach(b => b.setAttribute('aria-pressed', b.dataset.iv === iv));
+  const v = bucket(daily.vals), c = bucket(daily.costs);
+  const line = iv !== 'H' && v.length < 40; // sedikit titik: tampilkan penanda
+  sVal.applyOptions({ pointMarkersVisible: line });
+  sVal.setData(v); sCost.setData(c); chart.timeScale().fitContent();
 }
 
 /* ---------- foto profil: potong persegi di tengah, perkecil ke 160 px, JPEG (±10 KB) ---------- */
@@ -214,6 +238,8 @@ function toAvatar(file) {
 
 /* ---------- interaksi ---------- */
 view.addEventListener('click', e => {
+  const ivb = e.target.closest('[data-iv]');
+  if (ivb) { iv = ivb.dataset.iv; store.set('akIv', iv); drawSeries(); return; }
   const b = e.target.closest('[data-ak]'); if (!b) return;
   const a = b.dataset.ak, A = G.akun || {};
   if (a === 'login' && A.open) A.open('masuk');
