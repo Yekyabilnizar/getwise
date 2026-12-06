@@ -1,0 +1,24 @@
+/* GetStock – aplikasi HP (aplikasi.js): tombol Pasang di header dan kartu Aplikasi & notifikasi HP */
+.app-inst{height:38px;flex:none;display:inline-flex;align-items:center;gap:6px;padding:0 12px;border-radius:10px;border:1px solid var(--acc);background:var(--accS);color:var(--acc);font:inherit;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
+.app-inst[hidden]{display:none}
+.app-inst:hover{background:var(--acc);color:#171B36}
+.app-inst svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.app-card h2{margin-bottom:4px}
+.app-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.app-row:last-child{border-bottom:0;padding-bottom:0}
+.app-row>div:first-child{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 260px}
+.app-row .btn-s{height:36px}
+.app-acts{display:flex;gap:8px}
+.app-msg{margin:8px 0 0;padding:8px 12px;border-radius:8px;background:var(--accS);font-size:13px}
+.app-msg.err{background:rgba(220,38,38,.12);color:var(--dnT)}
+.app-ban{display:none}
+@media (max-width:900px){
+  .app-inst{display:none}
+  .app-ban:not([hidden]){display:flex;position:fixed;left:10px;right:10px;bottom:calc(var(--mnavH,64px) + env(safe-area-inset-bottom) + 10px);z-index:39;align-items:center;gap:10px;
+    padding:10px 10px 10px 12px;border-radius:14px;background:var(--panel);border:1px solid var(--line2);box-shadow:0 12px 30px -12px rgba(0,0,0,.6)}
+  .app-ban img{border-radius:9px;flex:none}
+  .app-ban>div{display:flex;flex-direction:column;min-width:0;flex:1;font-size:13px}
+  .app-ban span{color:var(--mut);font-size:12px}
+  .app-ban .btn-s{height:34px;padding:0 12px}
+  .app-ban-x{background:none;border:0;color:var(--mut);font-size:22px;line-height:1;cursor:pointer;padding:0 4px}
+}

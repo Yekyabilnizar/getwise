@@ -29,12 +29,14 @@
  *   GET  /api/akun/data              { items: { key: { v, t } }, hits: [...] }
  *   PUT  /api/akun/data              { items: { key: { v, t } } }  (yang lebih baru menang)
  *   POST /api/akun/alert-hit         alert tercapai saat halaman terbuka -> kirim notifikasi sekarang
+ *   /api/akun/push/*                 notifikasi push aplikasi HP (PWA), lihat worker/push.js
  *
  * Cron (wrangler.jsonc → triggers.crons) memanggil runAlerts(): cek harga alert aktif semua pengguna dan kirim notifikasi.
  * Ringkasan watchlist pagi lewat Telegram (users.digest, tabel digest_sym): worker/ringkasan.js.
  */
 import { chart } from './getstock.js';
 import { digestCommand } from './ringkasan.js';
+import { PUSH_SCHEMA, PUSH_CRON_MAX, pushUser, pushRoute } from './push.js';
 
 export const SYNC_KEYS = ['watch_id', 'watch_us', 'pf', 'alerts', 'screeners', 'tx'];
 const MAX_VALUE = 60000;           // byte per kunci
@@ -80,6 +82,7 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS hits (user_id TEXT NOT NULL, alert_id INTEGER NOT NULL, armed INTEGER NOT NULL, price REAL, t INTEGER, PRIMARY KEY (user_id, alert_id, armed))',
   'CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)',
   'CREATE TABLE IF NOT EXISTS digest_sym (sym TEXT PRIMARY KEY, day TEXT NOT NULL, data TEXT NOT NULL, t INTEGER)',
+  ...PUSH_SCHEMA,
 ];
 // kolom yang ditambahkan setelah tabel users dibuat (ringkasan pagi): ditambahkan sekali bila belum ada
 const USER_COLS = { digest: 'INTEGER NOT NULL DEFAULT 0', digest_day: 'TEXT', digest_req: 'INTEGER', pw: 'TEXT', username: 'TEXT', avatar: 'TEXT', avatar_v: 'INTEGER' };
@@ -131,6 +134,7 @@ async function mergeUsers(D, from, into) {
     D.prepare('INSERT OR IGNORE INTO hits (user_id, alert_id, armed, price, t) SELECT ?, alert_id, armed, price, t FROM hits WHERE user_id = ?').bind(into, from),
     D.prepare('DELETE FROM hits WHERE user_id = ?').bind(from),
     D.prepare('UPDATE sessions SET user_id = ? WHERE user_id = ?').bind(into, from),
+    D.prepare('UPDATE push_subs SET user_id = ? WHERE user_id = ?').bind(into, from),
     D.prepare('DELETE FROM users WHERE id = ?').bind(from),
   ]);
 }
@@ -295,8 +299,9 @@ async function activeAlerts(D, userId) {
 function alertText(a, price, cur) {
   return `${short(a.s)} ${a.dir === 'above' ? 'naik ke' : 'turun ke'} ${fmt(price, cur)} (target ${a.dir === 'above' ? '≥' : '≤'} ${fmt(a.px, cur)})`;
 }
-// catat alert tercapai (sekali per alert per kali diaktifkan) lalu kirim notifikasi. Return true bila baru.
-async function fire(env, D, user, a, price, cur) {
+// catat alert tercapai (sekali per alert per kali diaktifkan) lalu kirim notifikasi.
+// Return false bila sudah pernah terkirim, selain itu jumlah permintaan keluar (Telegram/email/push) + 1.
+async function fire(env, D, user, a, price, cur, pushMax) {
   const r = await run(D, 'INSERT OR IGNORE INTO hits (user_id, alert_id, armed, price, t) VALUES (?, ?, ?, ?, ?)', user.id, +a.id, armedOf(a), price, now());
   if (!r.meta || !r.meta.changes) return false;
   const msg = alertText(a, price, cur);
@@ -306,8 +311,11 @@ async function fire(env, D, user, a, price, cur) {
   if (user.email && user.notif_email && env.RESEND_API_KEY) jobs.push(sendEmail(env, user.email, `🔔 Alert ${short(a.s)}: ${msg}`,
     mailWrap('Alert harga tercapai', `<p style="font-size:16px">${escHtml(msg)}</p><p><a href="${link}">Buka grafik ${escHtml(short(a.s))} di GetStock</a></p><p style="color:#888;font-size:12px">Harga dari Yahoo Finance; saham IDX bisa tertunda sekitar 10 menit. Atur notifikasi di menu Akun GetStock.</p>`),
     `${msg}\n\n${link}`));
-  await Promise.allSettled(jobs);
-  return true;
+  // notifikasi aplikasi HP (PWA); tag sama dengan notifikasi di halaman supaya tidak dobel
+  const push = pushUser(env, D, user.id, { title: `🔔 Alert ${short(a.s)}`, body: msg, url: `/#${encodeURIComponent(a.s)}`, tag: `alert-${+a.id}-${armedOf(a)}` }, pushMax ? { max: pushMax } : undefined)
+    .then(r => r.n, e => { console.log('push alert', e && e.message); return 0; });
+  const [, n] = await Promise.all([Promise.allSettled(jobs), push]);
+  return 1 + jobs.length + n;
 }
 
 // Jam bursa (UTC) dengan sedikit kelonggaran. IDX 09:00–16:15 WIB; AS 09:30–16:00 New York (EDT/EST).
@@ -330,7 +338,8 @@ export async function runAlerts(env) {
   }
 
   const rows = await all(D, `SELECT u.id, u.email, u.tg_chat, u.notif_tg, u.notif_email, kv.v FROM kv JOIN users u ON u.id = kv.user_id
-    WHERE kv.k = 'alerts' AND ((u.tg_chat IS NOT NULL AND u.notif_tg = 1) OR (u.email IS NOT NULL AND u.notif_email = 1))`);
+    WHERE kv.k = 'alerts' AND ((u.tg_chat IS NOT NULL AND u.notif_tg = 1) OR (u.email IS NOT NULL AND u.notif_email = 1)
+      OR EXISTS (SELECT 1 FROM push_subs ps WHERE ps.user_id = u.id))`);
   if (!rows.length) return 0;
   // hanya riwayat alert milik pengguna di atas (lewat indeks), bukan seluruh tabel hits
   const hitRows = await all(D, "SELECT user_id, alert_id, armed FROM hits WHERE user_id IN (SELECT user_id FROM kv WHERE k = 'alerts')");
@@ -354,18 +363,19 @@ export async function runAlerts(env) {
     try { const q = await chart(s, '5d', '1d', null, 60); if (q.price != null) px[s] = { price: q.price, cur: q.currency }; }
     catch (e) { console.log('cron price', s, e && e.message); }
   }));
-  let sent = 0;
+  let sent = 0, used = 0;
   for (const { user, a } of jobs) {
     const q = px[a.s];
     if (!q) continue;
     if ((a.dir === 'above' && q.price >= a.px) || (a.dir === 'below' && q.price <= a.px)) {
-      // sisanya dikirim pada putaran berikutnya (tiap alert = Telegram + email, maks. 2 subrequest)
-      if (sent >= CRON_MAX_SENDS || syms.length + 2 * (sent + 1) > CRON_EXT_BUDGET) break;
-      if (await fire(env, D, user, a, q.price, q.cur)) sent++;
+      // sisanya dikirim pada putaran berikutnya (tiap alert = Telegram + email + push ke maks. 3 perangkat)
+      if (sent >= CRON_MAX_SENDS || syms.length + used + 2 + PUSH_CRON_MAX > CRON_EXT_BUDGET) break;
+      const n = await fire(env, D, user, a, q.price, q.cur, PUSH_CRON_MAX);
+      if (n) { sent++; used += n - 1; }
     }
   }
   if (sent) console.log('alert terkirim', sent);
-  return syms.length + 2 * sent; // perkiraan subrequest terpakai, diteruskan ke runDigest
+  return syms.length + used; // subrequest terpakai, diteruskan ke runDigest
 }
 
 /* ---------------- HTTP ---------------- */
@@ -384,6 +394,7 @@ async function route(request, env, url) {
   }
   const D = await db(env);
   if (p === 'tg/webhook' && M === 'POST') return tgWebhook(request, env, D);
+  if (p === 'push/key' && M === 'GET') return pushRoute('key', request, env, D, null, body);
   const foto = p.match(/^foto\/([\w-]{6,40})$/);
   if (foto && M === 'GET') {
     const r = await one(D, 'SELECT avatar FROM users WHERE id = ?', foto[1]);
@@ -396,6 +407,7 @@ async function route(request, env, url) {
   const origin = request.headers.get('origin');
   if (M !== 'GET' && origin && new URL(origin).host !== url.host) return fail('Asal permintaan tidak valid.', 403);
   const user = await authUser(D, request);
+  if (p.startsWith('push/')) return pushRoute(p.slice(5), request, env, D, user, body);
 
   if (p === 'tg/start' && M === 'POST') {
     if (!env.TG_BOT_TOKEN) return fail('Login Telegram belum aktif di server.', 503);
@@ -543,7 +555,7 @@ async function route(request, env, url) {
       return json({ ok: true, user: publicUser(await one(D, 'SELECT * FROM users WHERE id = ?', user.id)) });
     }
     if (M === 'DELETE') {
-      await D.batch(['kv', 'hits', 'sessions'].map(t => D.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(user.id))
+      await D.batch(['kv', 'hits', 'sessions', 'push_subs'].map(t => D.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(user.id))
         .concat([D.prepare('DELETE FROM codes WHERE user_id = ?').bind(user.id), D.prepare('DELETE FROM users WHERE id = ?').bind(user.id)]));
       return json({ ok: true });
     }
@@ -610,7 +622,7 @@ async function route(request, env, url) {
     const recent = await one(D, 'SELECT COUNT(*) AS n FROM hits WHERE user_id = ? AND t > ?', user.id, now() - 36e5);
     if (recent.n >= 60) return fail('Terlalu banyak alert dalam 1 jam.', 429);
     const sent = await fire(env, D, user, a, price, a.s.endsWith('.JK') ? 'IDR' : '');
-    return json({ ok: true, sent });
+    return json({ ok: true, sent: !!sent });
   }
   return fail('Tidak ditemukan.', 404);
 }

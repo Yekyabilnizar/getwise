@@ -1,0 +1,25 @@
+{
+  "id": "/",
+  "name": "GetStock – Analisis Saham",
+  "short_name": "GetStock",
+  "description": "Grafik, screener, portofolio, dan alert harga saham Indonesia & Amerika.",
+  "lang": "id",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#1B1748",
+  "theme_color": "#1B1748",
+  "categories": ["finance", "business"],
+  "icons": [
+    { "src": "/static/img/brand/getstock-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/static/img/brand/getstock-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/static/img/brand/getstock-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/static/img/brand/getstock.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "Pasar hari ini", "url": "/#pasar", "icons": [{ "src": "/static/img/brand/getstock-192.png", "sizes": "192x192" }] },
+    { "name": "Portofolio & alert", "url": "/#portofolio", "icons": [{ "src": "/static/img/brand/getstock-192.png", "sizes": "192x192" }] },
+    { "name": "Screener", "url": "/#screener", "icons": [{ "src": "/static/img/brand/getstock-192.png", "sizes": "192x192" }] }
+  ]
+}
