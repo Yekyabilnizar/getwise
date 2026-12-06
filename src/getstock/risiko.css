@@ -1,0 +1,29 @@
+/* GetStock – analisis risiko portofolio, kekuatan relatif, dan pola musiman (risiko-ui.js) */
+#rkCard .pd-m,#rsCard .pd-m,#msCard .pd-m{flex:0 1 210px}
+#rkCard .pd-m input,#msCard .pd-m input{height:40px;border-radius:9px;border:1px solid var(--line2);background:rgba(var(--wellR),.6);color:var(--ink);padding:0 10px;font:inherit;font-size:14px}
+.rk-kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.rk-kpi .card{margin-top:0}.rk-kpi small{line-height:1.35}
+.rk-h{font-size:14px;margin:20px 0 8px}
+.rk-chart{margin-top:16px}
+.rk-svg,.ms-svg{width:100%;height:auto;display:block}
+.rk-svg .gl,.ms-svg .gl{stroke:var(--line);stroke-dasharray:3 4}
+.rk-svg .tl,.ms-svg .tl{font-size:11px;fill:var(--mut)}
+.ms-svg .tl.cur{fill:var(--acc);font-weight:700}.ms-svg .vl{font-size:10.5px;fill:var(--ink);font-variant-numeric:tabular-nums}
+.rk-svg .ln-pf{fill:none;stroke:var(--acc);stroke-width:2.2}
+.rk-svg .ln-ix{fill:none;stroke:#3b82f6;stroke-width:1.6;stroke-dasharray:5 3}
+.rk-svg .ar-dd{fill:rgba(239,68,68,.28);stroke:#ef4444;stroke-width:1}
+.ms-svg .b-up{fill:rgba(34,197,94,.75)}.ms-svg .b-dn{fill:rgba(239,68,68,.75)}.ms-svg .now{stroke:var(--acc);stroke-width:2}
+.ms-svg .ix-mark{stroke:#3b82f6;stroke-width:2.5}
+.rk-leg{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--mut);margin:6px 0 4px}
+.rk-leg i{display:inline-block;width:18px;height:0;vertical-align:middle;margin-right:6px;border-top:3px solid var(--acc)}
+.rk-leg i.ix{border-top:2px dashed #3b82f6}.rk-leg i.ixm{border-top:3px solid #3b82f6}.rk-leg i.dd{height:10px;border:1px solid #ef4444;background:rgba(239,68,68,.28)}
+.rk-bar{display:inline-block;width:60px;height:6px;border-radius:3px;background:rgba(var(--hiR),.08);margin-right:8px;vertical-align:middle;overflow:hidden}
+.rk-bar i{display:block;height:100%;background:var(--acc)}
+.rk-tbl .rk-sum td,.ms-tbl .rk-sum td{font-weight:600;background:rgba(var(--hiR),.03)}
+.rk-alloc td.n .nm{display:inline;margin-left:6px;font-size:11.5px}
+.rs-scroll{max-height:560px;overflow:auto}
+.rs-sp{width:80px;height:24px;display:block;margin-left:auto}.rs-sp path{fill:none;stroke-width:1.6}.rs-sp .up{stroke:var(--upT)}.rs-sp .dn{stroke:var(--dnT)}
+#rsTable th[data-k]:focus-visible{outline:2px solid var(--acc)}
+.ms-tbl td,.ms-tbl th{padding:6px 8px;font-size:12.5px}
+#rkOut .pd-warn,#msOut .pd-warn{margin-top:12px}
+@media (max-width:900px){.rk-kpi{grid-template-columns:repeat(2,minmax(0,1fr))}}
