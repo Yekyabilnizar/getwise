@@ -549,8 +549,28 @@ window.addEventListener('storage', e => { if (e.key === 'watch_' + state.market)
 $('mkt').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) setMarket(b.dataset.m); });
 
 /* ---------- live refresh ---------- */
-function tick() {
+/* Hemat kuota server (Workers gratis: 100.000 permintaan/hari): tiap putaran memanggil 2–5 API.
+   Segarkan tiap 15 detik hanya saat bursa buka dan halaman sedang dipakai; saat bursa tutup atau
+   tidak ada sentuhan/klik 20 menit, cukup tiap 5 menit. Kripto/valas (24 jam) tetap 15 detik. */
+const SLOW_EVERY = 20, IDLE_MS = 20 * 60e3;
+let tickN = 0, lastAct = Date.now();
+['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(ev => addEventListener(ev, () => { const was = isSlow(); lastAct = Date.now(); if (was && state.live) { liveLabel(); tick(true); } }, { passive: true, capture: true }));
+function marketOpen(m, d = new Date()) {
+  const day = d.getUTCDay(), t = d.getUTCHours() * 60 + d.getUTCMinutes(), wk = day >= 1 && day <= 5;
+  if (m === 'id') return wk && t >= 115 && t <= 560;        // 08:55–16:20 WIB
+  if (m === 'us') return wk && t >= 805 && t <= 1265;       // ±09:25–16:05 New York (EDT/EST)
+  return true;
+}
+function isSlow() {
+  if (Date.now() - lastAct > IDLE_MS) return true;
+  const sm = symMarket(state.symbol);
+  return !marketOpen(state.market) && (sm === null ? false : !marketOpen(sm));
+}
+function liveLabel() { $('liveTxt').textContent = !state.live ? 'Jeda' : isSlow() ? 'Live · 5 mnt' : 'Live · 15 dtk'; }
+function tick(force) {
   if (document.hidden) return;
+  if (force !== true && isSlow() && ++tickN % SLOW_EVERY) return liveLabel();
+  liveLabel();
   if (!window.GS || GS.view === 'saham' || state.failN || state.tfFallback) load(true);
   loadQuotes();
   if (window.GS && GS.tick) GS.tick();
@@ -559,10 +579,10 @@ function setLive(on) {
   state.live = on; clearInterval(state.timer);
   if (on) state.timer = setInterval(tick, REFRESH_MS);
   $('liveBtn').classList.toggle('on', on); $('liveBtn').setAttribute('aria-pressed', on);
-  $('liveTxt').textContent = on ? 'Live · 15 dtk' : 'Jeda';
+  liveLabel();
 }
 $('liveBtn').addEventListener('click', () => setLive(!state.live));
-document.addEventListener('visibilitychange', () => { if (!document.hidden && state.live) tick(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && state.live) tick(true); });
 
 window.GS = Object.assign(window.GS || {}, { regChart, dropChart, chartTheme, TFS, setMax, state, api, open, setMarket, symMarket, chart: cMain, candle, reload: () => load(false), quotesFor, fmtNum, fmtVol, fmtPct, cls, esc, clock, store, ROUTES, hashSym,
   addWatch(s) { if (!state.watch.includes(s)) { state.watch.push(s); store.set('watch_' + state.market, state.watch); loadQuotes(); } } });

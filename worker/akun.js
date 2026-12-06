@@ -42,6 +42,7 @@ const SESSION_DAYS = 365;
 const CODE_MIN = { tg: 10, email: 20 };
 const CRON_MAX_SYMBOLS = 30;       // batas 50 subrequest eksternal per eksekusi (paket gratis)
 const CRON_MAX_SENDS = 15;
+const CRON_EXT_BUDGET = 44;        // subrequest eksternal (Yahoo + Telegram/email) untuk alert; sisanya untuk ringkasan pagi
 const SYM = /^[A-Za-z0-9.^=\-]{1,20}$/;
 
 const json = (data, status = 200) =>
@@ -318,16 +319,20 @@ function marketOpen(sym, d = new Date()) {
 }
 
 export async function runAlerts(env) {
-  if (!env.DB) return;
+  if (!env.DB) return 0;
   const D = await db(env);
   try { await ensureTelegram(env, D); } catch (e) { console.log('tg setup', e && e.message); }
-  await run(D, 'DELETE FROM codes WHERE expires < ?', now() - 864e5);
-  await run(D, 'DELETE FROM sessions WHERE expires < ?', now());
+  // bersih-bersih kode & sesi kedaluwarsa cukup sejam sekali (tiap kali dijalankan, kedua tabel dibaca penuh)
+  if (new Date().getUTCMinutes() < 5) {
+    await run(D, 'DELETE FROM codes WHERE expires < ?', now() - 864e5);
+    await run(D, 'DELETE FROM sessions WHERE expires < ?', now());
+  }
 
   const rows = await all(D, `SELECT u.id, u.email, u.tg_chat, u.notif_tg, u.notif_email, kv.v FROM kv JOIN users u ON u.id = kv.user_id
     WHERE kv.k = 'alerts' AND ((u.tg_chat IS NOT NULL AND u.notif_tg = 1) OR (u.email IS NOT NULL AND u.notif_email = 1))`);
-  if (!rows.length) return;
-  const hitRows = await all(D, 'SELECT user_id, alert_id, armed FROM hits');
+  if (!rows.length) return 0;
+  // hanya riwayat alert milik pengguna di atas (lewat indeks), bukan seluruh tabel hits
+  const hitRows = await all(D, "SELECT user_id, alert_id, armed FROM hits WHERE user_id IN (SELECT user_id FROM kv WHERE k = 'alerts')");
   const hit = new Set(hitRows.map(h => `${h.user_id}:${h.alert_id}:${h.armed}`));
   const jobs = []; // { user, a }
   for (const r of rows) {
@@ -337,7 +342,7 @@ export async function runAlerts(env) {
   }
   const d = new Date();
   let syms = [...new Set(jobs.map(j => j.a.s))].filter(s => marketOpen(s, d)).sort();
-  if (!syms.length) return;
+  if (!syms.length) return 0;
   if (syms.length > CRON_MAX_SYMBOLS) { // bergiliran supaya semua simbol kebagian
     const off = (+(await metaGet(D, 'cron_off')) || 0) % syms.length;
     syms = [...syms.slice(off), ...syms.slice(0, off)].slice(0, CRON_MAX_SYMBOLS);
@@ -353,11 +358,13 @@ export async function runAlerts(env) {
     const q = px[a.s];
     if (!q) continue;
     if ((a.dir === 'above' && q.price >= a.px) || (a.dir === 'below' && q.price <= a.px)) {
-      if (sent >= CRON_MAX_SENDS) break; // sisanya dikirim pada putaran berikutnya
+      // sisanya dikirim pada putaran berikutnya (tiap alert = Telegram + email, maks. 2 subrequest)
+      if (sent >= CRON_MAX_SENDS || syms.length + 2 * (sent + 1) > CRON_EXT_BUDGET) break;
       if (await fire(env, D, user, a, q.price, q.cur)) sent++;
     }
   }
   if (sent) console.log('alert terkirim', sent);
+  return syms.length + 2 * sent; // perkiraan subrequest terpakai, diteruskan ke runDigest
 }
 
 /* ---------------- HTTP ---------------- */

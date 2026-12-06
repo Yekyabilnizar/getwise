@@ -10,11 +10,17 @@ import { chart, profile } from './getstock.js';
 const PAGE_TTL = 900;
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+// symbols.json hanya berubah saat deploy: simpan di memori isolate 10 menit supaya tidak dibaca & di-parse
+// ulang di setiap permintaan Screener/Beranda/halaman saham dan setiap putaran cron (hemat CPU)
+let SYMS = null, SYMS_AT = 0;
 export async function symbolList(env, url) {
+  if (SYMS && Date.now() - SYMS_AT < 600e3) return SYMS;
   try {
     const r = await env.ASSETS.fetch(new Request(new URL('/getstock/symbols.json', url)));
-    return r.ok ? await r.json() : [];
-  } catch { return []; }
+    if (!r.ok) return SYMS || [];
+    SYMS = await r.json(); SYMS_AT = Date.now();
+    return SYMS;
+  } catch { return SYMS || []; }
 }
 
 const nf = (d) => new Intl.NumberFormat('id-ID', { maximumFractionDigits: d, minimumFractionDigits: d });

@@ -8,8 +8,10 @@
     "binding": "ASSETS",
     "not_found_handling": "404-page",
     "html_handling": "auto-trailing-slash",
-    // Worker dijalankan untuk semua permintaan supaya bisa membedakan wise./stock./workers.dev
-    "run_worker_first": true
+    // Worker dijalankan dulu untuk halaman & API supaya bisa membedakan wise./stock./workers.dev.
+    // File JS/CSS/gambar disajikan langsung tanpa membangunkan Worker: gratis & tidak terhitung kuota
+    // 100.000 permintaan/hari (satu kunjungan GetStock memuat ±35 file, dulu semuanya lewat Worker).
+    "run_worker_first": ["/*", "!/static/*", "!/getstock/*.js", "!/getstock/*.css", "!/favicon.ico"]
   },
   // Domain sendiri di bawah getcomput.com (zona DNS getcomput.com harus sudah aktif di Cloudflare)
   "routes": [

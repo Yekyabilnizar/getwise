@@ -74,5 +74,8 @@ assert.strictEqual(jobs[0].at, 0, 'yang belum pernah dihitung lebih dulu');
 const cost = jobs.reduce((s, j) => s + (j.part === 'tech' ? 6 : 12), 0) + 3;
 assert.ok(cost <= 40, 'dalam anggaran: ' + cost);
 assert.deepStrictEqual(G.plan(uni, state, now, 5), []);
+// batas jumlah bagian per putaran (CPU paket gratis)
+assert.strictEqual(G.plan(uni, state, now, 40, 2).length, Math.min(2, jobs.length));
+assert.deepStrictEqual(G.plan(uni, state, now, 40, 2), jobs.slice(0, 2));
 
 console.log('gabungan: semua uji lulus');

@@ -159,6 +159,6 @@ export default {
     // screener gabungan punya jadwal sendiri supaya batas subrequest tidak terbagi dengan alert
     if (event.cron === CRON_GABUNGAN) return ctx.waitUntil(refreshGabungan(env, ctx).catch((e) => console.log('cron gabungan error', e && e.stack)));
     ctx.waitUntil(runAlerts(env).catch((e) => console.log('cron error', e && e.stack))
-      .then(() => runDigest(env)).catch((e) => console.log('ringkasan error', e && e.stack)));
+      .then(used => runDigest(env, undefined, used)).catch((e) => console.log('ringkasan error', e && e.stack)));
   },
 };
