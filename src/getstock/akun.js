@@ -200,12 +200,13 @@ function render() {
     if (user) {
       h += '<div class="akun-rows">';
       h += `<div class="akun-row"><div><b>Telegram</b><span class="muted small">${user.telegram ? esc(user.telegram) : 'Belum terhubung'}</span></div>${
-        user.telegram ? `<label class="akun-sw"><input type="checkbox" data-n="notif_tg"${user.notif_tg ? ' checked' : ''}> Kirim alert</label>`
+        user.telegram ? `<div class="akun-sws"><label class="akun-sw"><input type="checkbox" data-n="notif_tg"${user.notif_tg ? ' checked' : ''}> Kirim alert</label><label class="akun-sw" title="Tiap hari bursa ±08:00 WIB: sinyal, pola baru, valuasi, dan pergerakan besar saham di watchlist. Bisa juga lewat /ringkasan di bot."><input type="checkbox" data-n="digest"${user.digest ? ' checked' : ''}> Ringkasan pagi</label></div>`
         : tgOn ? (tgPoll ? `<a class="btn-s" href="${esc(tgPoll.url)}" target="_blank" rel="noopener">Buka Telegram…</a>` : `<button type="button" class="btn-s" data-a="tg">Hubungkan</button>`) : '<span class="muted small">Tidak aktif</span>'}</div>`;
       if (emOn || user.email) h += `<div class="akun-row"><div><b>Email</b><span class="muted small">${user.email ? esc(user.email) : 'Belum ditambahkan'}</span></div>${
         user.email ? (emOn ? `<label class="akun-sw"><input type="checkbox" data-n="notif_email"${user.notif_email ? ' checked' : ''}> Kirim alert</label>` : '')
         : `<form class="akun-em" data-f="email"><input type="email" name="email" required placeholder="email@kamu.com" aria-label="Email"><button class="btn-s"${busy ? ' disabled' : ''}>Tambah</button></form>`}</div>`;
       h += '</div>';
+      if (user.telegram) h += `<p class="muted small">☀️ <b>Ringkasan pagi</b>${user.digest ? ' aktif' : ''}: tiap hari bursa sekitar 08:00 WIB bot mengirim ringkasan watchlist (sinyal multi-timeframe, pola baru, harga vs nilai wajar, pergerakan besar). Ketik /ringkasan di bot untuk melihatnya kapan saja. Bukan rekomendasi beli/jual.</p>`;
       h += '<p class="muted small">Yang tersinkron: watchlist (Indonesia & AS), portofolio, alert harga, dan screener pribadi. Server mengecek alert tiap 5 menit selama jam bursa; harga IDX dari Yahoo bisa tertunda ±10 menit.</p>';
     }
     h += `<div class="akun-acts"><button type="button" class="btn-s ghost2" data-a="sync">Sinkronkan sekarang</button><button type="button" class="btn-s ghost2" data-a="out">Keluar</button><button type="button" class="linkbtn akun-del" data-a="del">Hapus akun</button></div>`;

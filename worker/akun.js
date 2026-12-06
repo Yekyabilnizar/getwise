@@ -17,15 +17,17 @@
  *   POST /api/akun/tg/webhook        dipanggil Telegram
  *   POST /api/akun/email/start       { email } -> kirim tautan masuk
  *   POST /api/akun/email/verify      { code } -> { token, user }
- *   GET  /api/akun/me                profil;  PATCH: { notif_tg, notif_email };  DELETE: hapus akun & semua data
+ *   GET  /api/akun/me                profil;  PATCH: { notif_tg, notif_email, digest };  DELETE: hapus akun & semua data
  *   POST /api/akun/logout
  *   GET  /api/akun/data              { items: { key: { v, t } }, hits: [...] }
  *   PUT  /api/akun/data              { items: { key: { v, t } } }  (yang lebih baru menang)
  *   POST /api/akun/alert-hit         alert tercapai saat halaman terbuka -> kirim notifikasi sekarang
  *
  * Cron (wrangler.jsonc → triggers.crons) memanggil runAlerts(): cek harga alert aktif semua pengguna dan kirim notifikasi.
+ * Ringkasan watchlist pagi lewat Telegram (users.digest, tabel digest_sym): worker/ringkasan.js.
  */
 import { chart } from './getstock.js';
+import { digestCommand } from './ringkasan.js';
 
 export const SYNC_KEYS = ['watch_id', 'watch_us', 'pf', 'alerts', 'screeners'];
 const MAX_VALUE = 60000;           // byte per kunci
@@ -49,7 +51,7 @@ async function sha256(s) {
   const h = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(s)));
   return [...h].map(b => b.toString(16).padStart(2, '0')).join('');
 }
-const hostOf = env => env.STOCK_HOST || 'stock.getcomput.com';
+export const hostOf = env => env.STOCK_HOST || 'stock.getcomput.com';
 const short = s => String(s).replace(/\.JK$/, '');
 const escHtml = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const fmt = (v, cur) => {
@@ -68,22 +70,29 @@ const SCHEMA = [
   'CREATE INDEX IF NOT EXISTS kv_k ON kv(k)',
   'CREATE TABLE IF NOT EXISTS hits (user_id TEXT NOT NULL, alert_id INTEGER NOT NULL, armed INTEGER NOT NULL, price REAL, t INTEGER, PRIMARY KEY (user_id, alert_id, armed))',
   'CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)',
+  'CREATE TABLE IF NOT EXISTS digest_sym (sym TEXT PRIMARY KEY, day TEXT NOT NULL, data TEXT NOT NULL, t INTEGER)',
 ];
+// kolom yang ditambahkan setelah tabel users dibuat (ringkasan pagi): ditambahkan sekali bila belum ada
+const USER_COLS = { digest: 'INTEGER NOT NULL DEFAULT 0', digest_day: 'TEXT', digest_req: 'INTEGER' };
+async function migrate(D) {
+  const have = new Set(((await D.prepare('PRAGMA table_info(users)').all()).results || []).map(c => c.name));
+  for (const [c, def] of Object.entries(USER_COLS)) if (!have.has(c)) await D.prepare(`ALTER TABLE users ADD COLUMN ${c} ${def}`).run();
+}
 let schemaReady = null;
-function db(env) {
+export function db(env) {
   if (!env.DB) throw Object.assign(new Error('Akun belum aktif di server (database belum terpasang).'), { status: 503 });
-  if (!schemaReady) schemaReady = env.DB.batch(SCHEMA.map(q => env.DB.prepare(q))).catch(e => { schemaReady = null; throw e; });
+  if (!schemaReady) schemaReady = env.DB.batch(SCHEMA.map(q => env.DB.prepare(q))).then(() => migrate(env.DB)).catch(e => { schemaReady = null; throw e; });
   return schemaReady.then(() => env.DB);
 }
-const one = (D, q, ...a) => D.prepare(q).bind(...a).first();
-const all = async (D, q, ...a) => (await D.prepare(q).bind(...a).all()).results || [];
-const run = (D, q, ...a) => D.prepare(q).bind(...a).run();
+export const one = (D, q, ...a) => D.prepare(q).bind(...a).first();
+export const all = async (D, q, ...a) => (await D.prepare(q).bind(...a).all()).results || [];
+export const run = (D, q, ...a) => D.prepare(q).bind(...a).run();
 async function metaGet(D, k) { const r = await one(D, 'SELECT v FROM meta WHERE k = ?', k); return r ? r.v : null; }
 const metaSet = (D, k, v) => run(D, 'INSERT INTO meta (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v', k, v);
 
 const publicUser = u => u && ({
   id: u.id, email: u.email || null, telegram: u.tg_chat ? (u.tg_name || 'Telegram') : null,
-  notif_tg: !!u.notif_tg, notif_email: !!u.notif_email,
+  notif_tg: !!u.notif_tg, notif_email: !!u.notif_email, digest: !!u.digest,
 });
 
 async function newSession(D, userId) {
@@ -127,8 +136,16 @@ async function tgApi(env, method, body) {
     return j;
   } catch (e) { console.log('telegram', method, e && e.message); return { ok: false }; }
 }
-const tgSend = (env, chat, html) => tgApi(env, 'sendMessage', { chat_id: chat, text: html, parse_mode: 'HTML', disable_web_page_preview: true });
+export const tgSend = (env, chat, html) => tgApi(env, 'sendMessage', { chat_id: chat, text: html, parse_mode: 'HTML', disable_web_page_preview: true });
 
+const TG_CMDS = [
+  { command: 'ringkasan', description: 'Ringkasan watchlist sekarang' },
+  { command: 'alert', description: 'Lihat alert harga yang aktif' },
+  { command: 'ringkasan_nyala', description: 'Kirim ringkasan watchlist tiap pagi 08:00 WIB' },
+  { command: 'ringkasan_mati', description: 'Berhenti kirim ringkasan pagi' },
+  { command: 'mati', description: 'Matikan notifikasi alert Telegram' },
+  { command: 'nyala', description: 'Nyalakan lagi notifikasi alert Telegram' },
+];
 // Pasang webhook & ambil username bot (sekali per token). Dipanggil dari config dan cron.
 async function ensureTelegram(env, D) {
   if (!env.TG_BOT_TOKEN) return null;
@@ -136,17 +153,13 @@ async function ensureTelegram(env, D) {
   const url = `https://${hostOf(env)}/api/akun/tg/webhook`;
   let m = null;
   try { m = JSON.parse((await metaGet(D, 'tg')) || 'null'); } catch {}
-  if (m && m.tokHash === tokHash && m.url === url && m.username) return m.username;
+  if (m && m.tokHash === tokHash && m.url === url && m.username && m.cmds === TG_CMDS.length) return m.username;
   const me = await tgApi(env, 'getMe');
   if (!me.ok) return null;
   const set = await tgApi(env, 'setWebhook', { url, secret_token: await tgSecret(env.TG_BOT_TOKEN), allowed_updates: ['message'], drop_pending_updates: true });
   if (!set.ok) return me.result.username;
-  await tgApi(env, 'setMyCommands', { commands: [
-    { command: 'alert', description: 'Lihat alert harga yang aktif' },
-    { command: 'mati', description: 'Matikan notifikasi Telegram' },
-    { command: 'nyala', description: 'Nyalakan lagi notifikasi Telegram' },
-  ] });
-  await metaSet(D, 'tg', JSON.stringify({ tokHash, url, username: me.result.username }));
+  await tgApi(env, 'setMyCommands', { commands: TG_CMDS });
+  await metaSet(D, 'tg', JSON.stringify({ tokHash, url, username: me.result.username, cmds: TG_CMDS.length }));
   return me.result.username;
 }
 
@@ -196,9 +209,11 @@ async function tgWebhook(request, env, D) {
     await tgSend(env, chat, `Halo! Ini bot notifikasi <b>GetStock</b>.\n\nUntuk menghubungkan, buka <a href="${site}">${escHtml(hostOf(env))}</a>, tekan <b>Akun</b> → <b>Masuk dengan Telegram</b>.`);
     return json({ ok: true });
   }
-  if (/^\/mati\b/.test(text)) {
+  if (/^\/ringkasan/i.test(text)) {
+    await digestCommand(env, D, user, chat, text);
+  } else if (/^\/mati\b/.test(text)) {
     await run(D, 'UPDATE users SET notif_tg = 0 WHERE id = ?', user.id);
-    await tgSend(env, chat, '🔕 Notifikasi Telegram dimatikan. Ketik /nyala untuk menyalakan lagi.');
+    await tgSend(env, chat, '🔕 Notifikasi alert Telegram dimatikan. Ketik /nyala untuk menyalakan lagi. (Ringkasan pagi diatur terpisah lewat /ringkasan_mati.)');
   } else if (/^\/nyala\b/.test(text)) {
     await run(D, 'UPDATE users SET notif_tg = 1 WHERE id = ?', user.id);
     await tgSend(env, chat, '🔔 Notifikasi Telegram menyala lagi.');
@@ -208,7 +223,7 @@ async function tgWebhook(request, env, D) {
       ? '<b>Alert aktif</b>\n' + act.map(a => `• ${escHtml(short(a.s))} ${a.dir === 'above' ? 'naik ke ≥' : 'turun ke ≤'} ${fmt(a.px, a.s.endsWith('.JK') ? 'IDR' : '')}`).join('\n') + `\n\nUbah alert di <a href="${site}#portofolio">GetStock</a>.`
       : `Belum ada alert aktif. Pasang alert di <a href="${site}#portofolio">GetStock → Portofolio &amp; alert</a>.`);
   } else {
-    await tgSend(env, chat, `Akun ini terhubung ke GetStock${user.notif_tg ? '' : ' (notifikasi sedang dimatikan)'}.\n\n/alert – lihat alert aktif\n/mati – matikan notifikasi\n/nyala – nyalakan notifikasi`);
+    await tgSend(env, chat, `Akun ini terhubung ke GetStock${user.notif_tg ? '' : ' (notifikasi sedang dimatikan)'}.\n\n/ringkasan – ringkasan watchlist sekarang\n/ringkasan_nyala – kirim ringkasan tiap pagi 08:00 WIB${user.digest ? ' (sedang aktif)' : ''}\n/ringkasan_mati – berhenti ringkasan pagi\n/alert – lihat alert aktif\n/mati – matikan notifikasi alert\n/nyala – nyalakan notifikasi alert`);
   }
   return json({ ok: true });
 }
@@ -399,6 +414,7 @@ async function route(request, env, url) {
       const d = await body(request);
       if ('notif_tg' in d) await run(D, 'UPDATE users SET notif_tg = ? WHERE id = ?', d.notif_tg ? 1 : 0, user.id);
       if ('notif_email' in d) await run(D, 'UPDATE users SET notif_email = ? WHERE id = ?', d.notif_email ? 1 : 0, user.id);
+      if ('digest' in d) await run(D, 'UPDATE users SET digest = ? WHERE id = ?', d.digest ? 1 : 0, user.id);
       return json({ ok: true, user: publicUser(await one(D, 'SELECT * FROM users WHERE id = ?', user.id)) });
     }
     if (M === 'DELETE') {
