@@ -1,0 +1,124 @@
+/* GetStock – tampilan HP (mobile.js). Desktop tidak berubah: semua aturan ada di dalam media query. */
+.mnav,.m-sheet,.m-back,.m-grip{display:none}
+
+@media (max-width:900px){
+  :root{--mnavH:64px}
+  body{padding-bottom:calc(var(--mnavH) + env(safe-area-inset-bottom))}
+
+  /* ---------- header ringkas: satu baris + kotak cari ---------- */
+  .top{gap:8px;padding:8px 12px;transition:transform .2s ease}
+  .top.m-hide{transform:translateY(-100%)}
+  .brand{font-size:17px;gap:7px}.brand img{width:26px;height:26px}.brand em{display:none}
+  .mkt{order:1;margin-left:auto;padding:2px}
+  .mkt button{font-size:0;gap:5px;padding:0 8px;height:32px}
+  .mkt button::after{font-size:12px}
+  .mkt button[data-m=id]::after{content:"ID"}.mkt button[data-m=us]::after{content:"AS"}
+  .live{order:2;margin-left:0}
+  #liveTxt,#updated{display:none}
+  .live-btn{padding:0;width:36px;height:36px;min-height:0;justify-content:center}
+  .akun-btn{order:3;height:36px;padding:0 10px;max-width:92px}
+  .theme-btn{display:none}
+  .search{order:5;flex-basis:100%;max-width:none}
+  .search input{height:40px}
+
+  /* menu atas diganti bilah bawah */
+  .tabs{display:none}
+  .ticker{height:34px;padding:0 12px}
+
+  /* ---------- bilah menu bawah ---------- */
+  .mnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:40;height:calc(var(--mnavH) + env(safe-area-inset-bottom));padding:4px 4px env(safe-area-inset-bottom);
+    background:rgba(var(--panelR),.96);backdrop-filter:blur(12px);border-top:1px solid var(--line2);box-shadow:0 -10px 30px -20px rgba(0,0,0,.6)}
+  .mnav a,.mnav button{flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;border:0;background:none;color:var(--mut);
+    font:inherit;font-size:11px;font-weight:700;text-decoration:none;border-radius:12px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .mnav span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mnav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  .mnav a[aria-current],.mnav button.cur,.mnav button[aria-expanded=true]{color:var(--acc)}
+  .mnav a[aria-current] svg,.mnav button.cur svg,.mnav button[aria-expanded=true] svg{background:var(--accS);border-radius:999px;padding:2px 12px;width:48px;height:26px}
+  .mnav a:active,.mnav button:active{background:rgba(var(--hiR),.05)}
+  body.m-menu-open .mnav button.cur:not([aria-expanded=true]),body.m-watch-open .mnav button.cur:not([aria-expanded=true]){color:var(--mut)}
+  body.m-watch-open .mnav button.cur:not([aria-expanded=true]) svg{background:none;padding:0;width:22px;height:22px}
+  body.chart-max .mnav{display:none}
+
+  /* ---------- latar gelap di belakang panel ---------- */
+  .m-back{display:block;position:fixed;inset:0;z-index:41;background:rgba(0,0,0,.5);backdrop-filter:blur(2px)}
+  .m-back[hidden]{display:none}
+  body.m-menu-open,body.m-watch-open{overflow:hidden}
+
+  /* ---------- menu lengkap ---------- */
+  .m-sheet{display:block;position:fixed;left:0;right:0;bottom:0;z-index:42;max-height:82vh;overflow:auto;padding:6px 14px calc(14px + var(--mnavH) + env(safe-area-inset-bottom));
+    background:var(--panel);border-top:1px solid var(--line2);border-radius:20px 20px 0 0;box-shadow:0 -20px 50px rgba(0,0,0,.45);animation:mUp .2s ease}
+  .m-sheet[hidden]{display:none}
+  .m-sh-head{display:flex;align-items:center;justify-content:space-between;padding:8px 2px 10px}
+  .m-sh-head b{font-size:16px;color:var(--strong)}
+  .m-x{width:36px;height:36px;border:0;border-radius:10px;background:rgba(var(--hiR),.05);color:var(--mut);font-size:16px;cursor:pointer}
+  .m-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .m-grid a{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;text-align:center;padding:12px 6px;min-height:84px;border-radius:14px;
+    border:1px solid var(--line);background:rgba(var(--wellR),.45);color:var(--ink);text-decoration:none;font-size:12.5px;font-weight:600;line-height:1.25}
+  .m-grid a[aria-current]{border-color:rgba(232,169,12,.55);background:var(--accS);color:var(--strong)}
+  .m-tools{display:flex;gap:8px;margin-top:12px}
+  .m-tools button{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;height:44px;border-radius:12px;border:1px solid var(--line2);background:transparent;color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+  .m-tools svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .m-grid svg{flex:none;width:24px;height:24px;fill:none;stroke:var(--acc);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .m-sheet,.side{z-index:42}
+  .mnav{z-index:43}
+
+  /* ---------- watchlist jadi panel geser dari bawah ---------- */
+  .layout{display:block;min-height:0}
+  .side{position:fixed;left:0;right:0;bottom:0;max-height:78vh;overflow:auto;overscroll-behavior:contain;
+    padding:0 14px calc(14px + var(--mnavH) + env(safe-area-inset-bottom));border:0;border-top:1px solid var(--line2);border-radius:20px 20px 0 0;
+    background:var(--panel);box-shadow:0 -20px 50px rgba(0,0,0,.45);transform:translateY(105%);visibility:hidden;transition:transform .22s ease,visibility 0s .22s}
+  body.m-watch-open .side{transform:none;visibility:visible;transition:transform .22s ease}
+  .m-grip{display:block;position:sticky;top:0;z-index:1;width:calc(100% + 28px);margin:0 -14px 4px;height:22px;border:0;cursor:pointer;background:var(--panel)}
+  .m-grip::before{content:"";display:block;width:40px;height:4px;border-radius:2px;margin:9px auto 0;background:var(--line2)}
+  .side .watch{display:block}
+  .watch li{padding-right:38px}
+
+  /* ---------- konten ---------- */
+  .main{padding:14px 12px 24px}
+  .vhead{flex-direction:column;align-items:stretch;gap:10px}
+  .vhead h1{font-size:22px}
+  .vhead p.muted{font-size:14px}
+  /* deskripsi panjang dipotong 2 baris; ketuk untuk membaca semuanya */
+  .vhead p.m-clamp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;cursor:pointer}
+  .vhead p.m-clamp.m-full{display:block}
+  .toast{bottom:calc(var(--mnavH) + 12px + env(safe-area-inset-bottom))}
+  .gcfam{z-index:1}
+
+  /* halaman grafik: harga di samping nama, tombol aksi bisa digeser */
+  .quote{gap:8px}
+  .chart-top{padding:6px;gap:6px}
+  .chart-top .seg{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%}
+  .chart-top .seg::-webkit-scrollbar{display:none}
+  .chart-top .seg button{flex:none}
+  .chart-top .seg.m-more{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
+  .chart-top .tf,.chart-top #ranges{flex:1 1 100%}
+  .chart-top .ind{flex:1 1 0;margin-left:0}
+  .max-btn{padding:0 10px}
+  .main-pane .chart{height:min(56vh,380px)}
+
+  /* filter: dua kolom supaya formulir tidak terlalu panjang */
+  .filters,.row-form{gap:10px}
+  .filters label,.row-form label{flex:1 1 calc(50% - 5px);justify-content:flex-end}
+  .gb-checks{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+
+  /* tabel: kolom pertama (kode saham) tetap terlihat saat digeser ke samping */
+  .scroll{-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+  .tbl{font-size:13.5px}
+  .tbl th,.tbl td{padding:9px 10px}
+  .scroll .tbl th:first-child,.scroll .tbl td:first-child{position:sticky;left:0;z-index:1;background:var(--panel);box-shadow:1px 0 0 var(--line)}
+  .scroll .tbl th:first-child{z-index:2}
+  .scroll .tbl tbody tr[data-s]:hover td:first-child{background:linear-gradient(rgba(232,169,12,.06),rgba(232,169,12,.06)),var(--panel)}
+  .tbl .nm{max-width:118px}
+  .tbl .sec{white-space:normal;min-width:90px}
+
+  /* kartu angka: dua kolom */
+  .pf-sum{grid-template-columns:1fr 1fr;gap:8px}
+  .card{padding:14px}
+  .sc-cards{grid-template-columns:1fr 1fr;gap:8px}
+}
+@keyframes mUp{from{transform:translateY(30px);opacity:.4}}
+@media (max-width:360px){
+  .brand span{display:none}
+  .m-grid{grid-template-columns:1fr 1fr}
+}
+@media (max-width:900px) and (prefers-reduced-motion:reduce){.top,.side,.m-sheet{transition:none;animation:none}}
