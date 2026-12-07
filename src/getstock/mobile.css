@@ -2,13 +2,13 @@
 .mnav,.m-sheet,.m-back,.m-grip{display:none}
 
 @media (max-width:900px){
-  :root{--mnavH:64px}
+  :root{--mnavH:56px}
   body{padding-bottom:calc(var(--mnavH) + env(safe-area-inset-bottom))}
 
   /* ---------- header ringkas: satu baris + kotak cari ---------- */
   .top{gap:8px;padding:8px 12px;transition:transform .2s ease}
   .top.m-hide{transform:translateY(-100%)}
-  .brand{font-size:17px;gap:7px}.brand img{width:26px;height:26px}.brand em{display:none}
+  .brand{font-size:16px;gap:7px}.brand img{width:26px;height:26px}.brand em{display:none}
   .mkt{order:1;margin-left:auto;padding:2px}
   .mkt button{font-size:0;gap:5px;padding:0 8px;height:32px}
   .mkt button::after{font-size:12px}
@@ -19,7 +19,7 @@
   .akun-btn{order:3;width:36px;height:36px}
   .theme-btn{display:none}
   .search{order:5;flex-basis:100%;max-width:none}
-  .search input{height:40px}
+  .search input{height:36px;font-size:16px}
 
   /* menu atas diganti bilah bawah */
   .tabs{display:none}
@@ -29,11 +29,11 @@
   .mnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:40;height:calc(var(--mnavH) + env(safe-area-inset-bottom));padding:4px 4px env(safe-area-inset-bottom);
     background:rgba(var(--panelR),.96);backdrop-filter:blur(12px);border-top:1px solid var(--line2);box-shadow:0 -10px 30px -20px rgba(0,0,0,.6)}
   .mnav a,.mnav button{flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;border:0;background:none;color:var(--mut);
-    font:inherit;font-size:11px;font-weight:700;text-decoration:none;border-radius:12px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+    font:inherit;font-size:10.5px;font-weight:700;text-decoration:none;border-radius:12px;cursor:pointer;-webkit-tap-highlight-color:transparent}
   .mnav span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .mnav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  .mnav svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
   .mnav a[aria-current],.mnav button.cur,.mnav button[aria-expanded=true]{color:var(--acc)}
-  .mnav a[aria-current] svg,.mnav button.cur svg,.mnav button[aria-expanded=true] svg{background:var(--accS);border-radius:999px;padding:2px 12px;width:48px;height:26px}
+  .mnav a[aria-current] svg,.mnav button.cur svg,.mnav button[aria-expanded=true] svg{background:var(--accS);border-radius:999px;padding:2px 12px;width:44px;height:24px}
   .mnav a:active,.mnav button:active{background:rgba(var(--hiR),.05)}
   body.m-menu-open .mnav button.cur:not([aria-expanded=true]),body.m-watch-open .mnav button.cur:not([aria-expanded=true]){color:var(--mut)}
   body.m-watch-open .mnav button.cur:not([aria-expanded=true]) svg{background:none;padding:0;width:22px;height:22px}
@@ -52,8 +52,8 @@
   .m-sh-head b{font-size:16px;color:var(--strong)}
   .m-x{width:36px;height:36px;border:0;border-radius:10px;background:rgba(var(--hiR),.05);color:var(--mut);font-size:16px;cursor:pointer}
   .m-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-  .m-grid a{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;text-align:center;padding:12px 6px;min-height:84px;border-radius:14px;
-    border:1px solid var(--line);background:rgba(var(--wellR),.45);color:var(--ink);text-decoration:none;font-size:12.5px;font-weight:600;line-height:1.25}
+  .m-grid a{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;text-align:center;padding:9px 4px;min-height:70px;border-radius:14px;
+    border:1px solid var(--line);background:rgba(var(--wellR),.45);color:var(--ink);text-decoration:none;font-size:12px;font-weight:600;line-height:1.2}
   .m-grid a[aria-current]{border-color:rgba(232,169,12,.55);background:var(--accS);color:var(--strong)}
   .m-tools{display:flex;gap:8px;margin-top:12px}
   .m-tools button{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;height:44px;border-radius:12px;border:1px solid var(--line2);background:transparent;color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
@@ -71,13 +71,14 @@
   .m-grip{display:block;position:sticky;top:0;z-index:1;width:calc(100% + 28px);margin:0 -14px 4px;height:22px;border:0;cursor:pointer;background:var(--panel)}
   .m-grip::before{content:"";display:block;width:40px;height:4px;border-radius:2px;margin:9px auto 0;background:var(--line2)}
   .side .watch{display:block}
-  .watch li{padding-right:38px}
+  .watch li{padding:7px 38px 7px 8px}
+  .watch .s,.watch .p{font-size:13px}.watch .n,.watch .c{font-size:11px}
 
   /* ---------- konten ---------- */
-  .main{padding:14px 12px 24px}
-  .vhead{flex-direction:column;align-items:stretch;gap:10px}
-  .vhead h1{font-size:22px}
-  .vhead p.muted{font-size:14px}
+  .main{padding:10px 10px 20px}
+  .vhead{flex-direction:column;align-items:stretch;gap:8px;margin-bottom:10px}
+  .vhead h1{font-size:19px}
+  .vhead p.muted{font-size:12.5px}
   /* deskripsi panjang dipotong 2 baris; ketuk untuk membaca semuanya */
   .vhead p.m-clamp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;cursor:pointer}
   .vhead p.m-clamp.m-full{display:block}
@@ -94,7 +95,9 @@
   .chart-top .tf,.chart-top #ranges{flex:1 1 100%}
   .chart-top .ind{flex:1 1 0;margin-left:0}
   .max-btn{padding:0 10px}
-  .main-pane .chart{height:min(56vh,380px)}
+  .main-pane .chart{height:min(52vh,340px)}
+  .price{font-size:26px}.kpi b{font-size:16px}.kpi small,.small{font-size:12px}
+  .seg button{font-size:12px;min-height:32px;padding:3px 9px}
 
   /* filter: dua kolom supaya formulir tidak terlalu panjang */
   .filters,.row-form{gap:10px}
@@ -103,8 +106,8 @@
 
   /* tabel: kolom pertama (kode saham) tetap terlihat saat digeser ke samping */
   .scroll{-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
-  .tbl{font-size:13.5px}
-  .tbl th,.tbl td{padding:9px 10px}
+  .tbl{font-size:12.5px}
+  .tbl th,.tbl td{padding:6px 8px}
   .scroll .tbl th:first-child,.scroll .tbl td:first-child{position:sticky;left:0;z-index:1;background:var(--panel);box-shadow:1px 0 0 var(--line)}
   .scroll .tbl th:first-child{z-index:2}
   .scroll .tbl tbody tr[data-s]:hover td:first-child{background:linear-gradient(rgba(232,169,12,.06),rgba(232,169,12,.06)),var(--panel)}
@@ -113,7 +116,7 @@
 
   /* kartu angka: dua kolom */
   .pf-sum{grid-template-columns:1fr 1fr;gap:8px}
-  .card{padding:14px}
+  .card{padding:11px;margin-top:10px}
   .sc-cards{grid-template-columns:1fr 1fr;gap:8px}
 }
 @keyframes mUp{from{transform:translateY(30px);opacity:.4}}
