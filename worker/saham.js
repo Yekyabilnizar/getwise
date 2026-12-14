@@ -85,7 +85,7 @@ h1{font-size:clamp(1.5rem,3.6vw,2.1rem);line-height:1.2;margin:4px 0 6px}h2{font
 `;
 
 function famBar(h) {
-  return `<div class="gcfam"><div class="gcfam-in"><span class="gcfam-k">Keluarga GetComput</span><a href="https://${h.comput}/"><img src="/static/img/brand/getcomput.svg" alt="">GetComput <small>statistika</small></a><a href="https://${h.wise}/"><img src="/static/img/brand/getwise.svg" alt="">GetWise <small>keuangan</small></a><a href="https://${h.stock}/" class="on" aria-current="true"><img src="/static/img/brand/getstock.svg" alt="">GetStock <small>saham</small></a></div></div>`;
+  return `<div class="gcfam"><div class="gcfam-in"><span class="gcfam-k">Keluarga GetComput</span><a href="https://${h.comput}/"><img src="/static/img/brand/getcomput.svg" alt="">GetComput <small>statistika</small></a><a href="https://${h.wise}/"><img src="/static/img/brand/getwise.svg" alt="">GetWise <small>keuangan</small></a><a href="https://${h.stock}/" class="on" aria-current="true"><img src="/static/img/brand/getstock.svg" alt="">GetStock <small>saham</small></a><a href="https://chat.getcomput.com/"><span aria-hidden="true">💬</span> Chatbot <small>tanya</small></a></div></div>`;
 }
 
 export function shell({ h, title, desc, path, body, jsonld = [], noindex = false, css = '', ogType = 'website' }) {
